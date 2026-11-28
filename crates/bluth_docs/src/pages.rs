@@ -1,189 +1,81 @@
 use crate::assets::Asset;
-use crate::layout::{HtmlResponse, Nav};
-use crate::search::SearchSection;
-use bluth::Element;
+use crate::layout::{document, site_nav};
+use crate::search::search_section;
+use crate::ticker::{TICKER_TEXT, TickerUrl};
+use axum::response::IntoResponse;
+use bluth::Html;
+use bluth::attr::class;
+use bluth::datastar::{Action, init};
+use bluth::el::{code, div, h1, h2, header, main, p, pre, section, span};
 
-#[derive(Element)]
-#[element("main")]
-#[attr(class = "max-w-3xl mx-auto px-6 py-12")]
-struct HomePage {
-    #[element]
-    nav: Nav,
-    #[element]
-    header: Header,
-    #[element]
-    ticker: TickerSection,
-    #[element]
-    search: SearchSection,
-    #[element]
-    intro: Intro,
-    #[element]
-    example: Example,
-}
+const QUICK_START: &str = r#"use bluth::datastar::{PatchElements, PatchMode, Target};
+use bluth::el::span;
 
-#[derive(Element)]
-#[element("header")]
-#[attr(class = "mb-8")]
-struct Header {
-    #[element]
-    title: Title,
-    #[element]
-    subtitle: Subtitle,
-}
+const TICKER_TEXT: Target = Target("ticker-text");
 
-#[derive(Element)]
-#[element("h1")]
-#[attr(class = "text-4xl font-bold text-white")]
-struct Title {
-    #[element]
-    text: &'static str,
-}
+let patch = PatchElements {
+    selector: Some(TICKER_TEXT.selector()),
+    mode: PatchMode::Inner,
+    ..PatchElements::new(span((), "Hello World from Bluth"))
+};"#;
 
-#[derive(Element)]
-#[element("p")]
-#[attr(class = "mt-2 text-lg text-gray-400")]
-struct Subtitle {
-    #[element]
-    text: &'static str,
-}
-
-#[derive(Element)]
-#[element("section")]
-#[attr(class = "mb-8 p-6 bg-gray-900 rounded-lg")]
-struct TickerSection {
-    #[element]
-    heading: TickerHeading,
-    #[element]
-    ticker: TickerDisplay,
-}
-
-#[derive(Element)]
-#[element("h2")]
-#[attr(class = "text-xl font-semibold text-white mb-3")]
-struct TickerHeading {
-    #[element]
-    text: &'static str,
-}
-
-#[derive(Element)]
-#[element("div")]
-#[attr(class = "text-2xl font-mono text-green-400")]
-#[attr("data-init" = "@get('/ticker')")]
-struct TickerDisplay {
-    #[element("span")]
-    #[attr(id = "ticker-text")]
-    text: &'static str,
-}
-
-#[derive(Element)]
-#[element("section")]
-#[attr(class = "mb-8")]
-struct Intro {
-    #[element]
-    text: IntroText,
-}
-
-#[derive(Element)]
-#[element("p")]
-#[attr(class = "text-gray-300 leading-relaxed")]
-struct IntroText {
-    #[element]
-    text: &'static str,
-}
-
-#[derive(Element)]
-#[element("section")]
-#[attr(class = "mb-8")]
-struct Example {
-    #[element]
-    heading: ExampleHeading,
-    #[element]
-    code: CodeBlock,
-}
-
-#[derive(Element)]
-#[element("h2")]
-#[attr(class = "text-2xl font-semibold text-white mb-4")]
-struct ExampleHeading {
-    #[element]
-    text: &'static str,
-}
-
-#[derive(Element)]
-#[element("pre")]
-#[attr(class = "bg-gray-900 rounded-lg p-4 overflow-x-auto")]
-struct CodeBlock {
-    #[element]
-    code: Code,
-}
-
-#[derive(Element)]
-#[element("code")]
-#[attr(class = "text-sm text-green-400")]
-struct Code {
-    #[element]
-    text: &'static str,
+pub fn home_page() -> impl Html {
+    main(
+        class("max-w-3xl mx-auto px-6 py-12"),
+        (
+            site_nav(),
+            header(
+                class("mb-8"),
+                (
+                    h1(class("text-4xl font-bold text-white"), "bluth"),
+                    p(
+                        class("mt-2 text-lg text-gray-400"),
+                        "Typed HTML for Rust — plain values, not templates",
+                    ),
+                ),
+            ),
+            section(
+                class("mb-8 p-6 bg-gray-900 rounded-lg"),
+                (
+                    h2(class("text-xl font-semibold text-white mb-3"), "SSE Demo"),
+                    div(
+                        (
+                            class("text-2xl font-mono text-green-400"),
+                            init(Action::Get(TickerUrl)),
+                        ),
+                        span(TICKER_TEXT.id(), ()),
+                    ),
+                ),
+            ),
+            search_section(),
+            section(
+                class("mb-8"),
+                p(
+                    class("text-gray-300 leading-relaxed"),
+                    "Bluth is typed HTML, not a template engine. Markup is ordinary Rust values implementing Html, automatically escaped, and paired with typed Datastar signals and SSE patches.",
+                ),
+            ),
+            section(
+                class("mb-8"),
+                (
+                    h2(
+                        class("text-2xl font-semibold text-white mb-4"),
+                        "Quick Start",
+                    ),
+                    pre(
+                        class("bg-gray-900 rounded-lg p-4 overflow-x-auto"),
+                        code(class("text-sm text-green-400"), QUICK_START),
+                    ),
+                ),
+            ),
+        ),
+    )
 }
 
 pub struct Home;
 
-impl HomePage {
-    pub fn new() -> Self {
-        Self {
-            nav: Nav::site(),
-            header: Header {
-                title: Title { text: "bluth" },
-                subtitle: Subtitle {
-                    text: "Typed HTML for Rust — structs, not templates",
-                },
-            },
-            ticker: TickerSection {
-                heading: TickerHeading { text: "SSE Demo" },
-                ticker: TickerDisplay { text: "" },
-            },
-            search: SearchSection::new(),
-            intro: Intro {
-                text: IntroText {
-                    text: "Bluth is typed HTML, not a template engine. Markup is ordinary Rust structs that derive Element: the type is the component, fields are children or text, and the HTML is Display of those values. A page is a struct literal. Public fields are the composition API.",
-                },
-            },
-            example: Example {
-                heading: ExampleHeading {
-                    text: "Quick Start",
-                },
-                code: CodeBlock {
-                    code: Code {
-                        text: r##"use bluth::datastar::{PatchElements, PatchMode};
-use bluth::Element;
-
-#[derive(Element)]
-#[element("span")]
-#[attr(id = "ticker-text")]
-struct TickerText {
-    #[element]
-    text: String,
-}
-
-let patch = PatchElements {
-    selector: Some("#ticker-text".into()),
-    mode: PatchMode::Inner,
-    ..PatchElements::new(vec![TickerText {
-        text: "Hello World from Bluth".into(),
-    }])
-};"##,
-                    },
-                },
-            },
-        }
-    }
-
-    pub fn document(self, datastar: Asset, styles: Asset) -> bluth::Document<Self> {
-        crate::layout::document(self, datastar, styles)
-    }
-}
-
 impl Home {
-    pub async fn get() -> impl axum::response::IntoResponse {
-        HtmlResponse(HomePage::new().document(Asset::datastar(), Asset::styles()))
+    pub async fn get() -> impl IntoResponse {
+        document("bluth", home_page(), Asset::datastar(), Asset::styles())
     }
 }

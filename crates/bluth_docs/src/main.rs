@@ -7,22 +7,22 @@ mod search;
 mod ticker;
 
 use crate::assets::Asset;
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, CatalogTickUrl, CatalogUrl};
 use crate::error::Error;
 use crate::pages::Home;
-use crate::search::Search;
-use crate::ticker::Ticker;
+use crate::search::{Search, SearchUrl};
+use crate::ticker::{Ticker, TickerUrl};
 use axum::Router;
 use axum::routing::{get, post};
 
 async fn run() -> Result<(), Error> {
     let app = Router::new()
         .route("/", get(Home::get))
-        .route("/catalog", get(Catalog::get))
-        .route("/catalog/tick", get(Catalog::tick))
-        .route("/search", post(Search::post))
+        .route(CatalogUrl::PATTERN, get(Catalog::get))
+        .route(CatalogTickUrl::PATTERN, get(Catalog::tick))
+        .route(SearchUrl::PATTERN, post(Search::post))
         .route("/assets/{name}", get(Asset::get))
-        .route("/ticker", get(Ticker::stream));
+        .route(TickerUrl::PATTERN, get(Ticker::stream));
 
     lambda_http::run_with_streaming_response(app)
         .await

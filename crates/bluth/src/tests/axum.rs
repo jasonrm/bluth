@@ -1,83 +1,20 @@
-use crate::{Error, Signal, SignalMap, SignalName};
-use axum::{
-    extract::FromRequest,
-    http::{StatusCode, header},
-    response::IntoResponse,
-};
-use bluth_macros::Element;
+use crate::datastar::{Action, PatchElements, PatchSignals, SseEvents, SseStream};
+use crate::el::{body, html, span};
+use crate::{Document, Error, Signal, SignalMap, Signals};
+use axum::body::Body;
+use axum::extract::{FromRequest, Request};
+use axum::http::{Method, StatusCode, header};
+use axum::response::IntoResponse;
 
 #[tokio::test]
-async fn signal_extractor_post_json() -> Result<(), anyhow::Error> {
-    #[derive(Signal)]
-    enum SearchSignals {
-        SearchTerm(String),
+async fn signal_extractor_post_json_multi_field() -> Result<(), anyhow::Error> {
+    #[derive(Debug, PartialEq, Signals)]
+    struct RegisterSignals {
+        user_name: String,
+        user_email: String,
     }
-
-    use axum::{
-        body::Body,
-        extract::Request,
-        http::{Method, header},
-    };
-
-    let json_body = r#"{"searchTerm":"test query"}"#;
-
-    let request = Request::builder()
-        .method(Method::POST)
-        .uri("/search")
-        .header(header::CONTENT_TYPE, "application/json")
-        .header("Datastar-Request", "true")
-        .body(Body::from(json_body))?;
-
-    let result: Result<Signal<SearchTerm>, _> =
-        Signal::<SearchTerm>::from_request(request, &()).await;
-
-    let Signal(search_term) = result.expect("Failed to extract signal");
-
-    assert_eq!(search_term, "test query");
-    assert_eq!(SearchTerm::NAME, "searchTerm");
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn signal_extractor_get_query() -> Result<(), anyhow::Error> {
-    #[derive(Signal)]
-    enum SearchSignals {
-        SearchTerm(String),
-    }
-
-    use axum::{body::Body, extract::Request, http::Method};
-
-    let query = "datastar=%7B%22searchTerm%22%3A%22test%20query%22%7D";
-
-    let request = Request::builder()
-        .method(Method::GET)
-        .uri(format!("/search?{}", query))
-        .header("Datastar-Request", "true")
-        .body(Body::empty())?;
-
-    let result: Result<Signal<SearchTerm>, _> =
-        Signal::<SearchTerm>::from_request(request, &()).await;
-
-    let Signal(search_term) = result.expect("Failed to extract signal");
-
-    assert_eq!(search_term, "test query");
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn signal_extractor_multiple_signals() -> Result<(), anyhow::Error> {
-    #[derive(Signal)]
-    enum RegisterSignals {
-        UserName(String),
-        UserEmail(String),
-    }
-
-    use axum::{body::Body, extract::Request, http::Method};
 
     let json_body = r#"{"userName":"John Doe","userEmail":"john@example.com"}"#;
-
     let request = Request::builder()
         .method(Method::POST)
         .uri("/register")
@@ -85,144 +22,161 @@ async fn signal_extractor_multiple_signals() -> Result<(), anyhow::Error> {
         .header("Datastar-Request", "true")
         .body(Body::from(json_body))?;
 
-    let result: Result<SignalMap, _> = SignalMap::from_request(request, &()).await;
-
-    let map = result.expect("Failed to extract signals");
-
-    assert_eq!(map.signal::<UserName>().expect("userName"), "John Doe");
+    let Signal(signals) = Signal::<RegisterSignals>::from_request(request, &()).await?;
     assert_eq!(
-        map.signal::<UserEmail>().expect("userEmail"),
-        "john@example.com"
+        signals,
+        RegisterSignals {
+            user_name: "John Doe".into(),
+            user_email: "john@example.com".into(),
+        }
     );
-    assert_eq!(UserName::NAME, "userName");
-    assert_eq!(UserEmail::NAME, "userEmail");
 
     Ok(())
 }
 
 #[tokio::test]
-async fn signal_extractor_missing_header() -> Result<(), anyhow::Error> {
-    #[derive(Signal)]
-    enum SearchSignals {
-        SearchTerm(String),
+async fn signal_extractor_get_query() -> Result<(), anyhow::Error> {
+    #[derive(Debug, PartialEq, Signals)]
+    struct SearchSignals {
+        search_term: String,
     }
 
-    use axum::{body::Body, extract::Request, http::Method};
-
-    let json_body = r#"{"searchTerm":"test"}"#;
-
+    let query = "datastar=%7B%22searchTerm%22%3A%22test%20query%22%7D";
     let request = Request::builder()
+        .method(Method::GET)
+        .uri(format!("/search?{query}"))
+        .header("Datastar-Request", "true")
+        .body(Body::empty())?;
+
+    let Signal(signals) = Signal::<SearchSignals>::from_request(request, &()).await?;
+    assert_eq!(signals.search_term, "test query");
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn signal_extractor_errors() -> Result<(), anyhow::Error> {
+    #[derive(Debug, Signals)]
+    struct SearchSignals {
+        search_term: String,
+    }
+
+    let no_header = Request::builder()
         .method(Method::POST)
         .uri("/search")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json_body))?;
+        .body(Body::from(r#"{"searchTerm":"x"}"#))?;
+    assert!(matches!(
+        Signal::<SearchSignals>::from_request(no_header, &()).await,
+        Err(Error::MissingDatastarHeader)
+    ));
 
-    let result: Result<Signal<SearchTerm>, _> =
-        Signal::<SearchTerm>::from_request(request, &()).await;
-
-    let err = result.expect_err("header required");
-    assert!(matches!(err, Error::MissingDatastarHeader));
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn signal_extractor_missing_query() -> Result<(), anyhow::Error> {
-    use axum::{body::Body, extract::Request, http::Method};
-
-    let request = Request::builder()
+    let no_query = Request::builder()
         .method(Method::GET)
         .uri("/search")
         .header("Datastar-Request", "true")
         .body(Body::empty())?;
+    assert!(matches!(
+        SignalMap::from_request(no_query, &()).await,
+        Err(Error::MissingDatastarQuery)
+    ));
 
-    let result: Result<SignalMap, _> = SignalMap::from_request(request, &()).await;
-
-    let err = result.expect_err("datastar query required");
-    assert!(matches!(err, Error::MissingDatastarQuery));
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn signal_extractor_invalid_json() -> Result<(), anyhow::Error> {
-    use axum::{
-        body::Body,
-        extract::Request,
-        http::{Method, header},
-    };
-
-    let request = Request::builder()
+    let bad_json = Request::builder()
         .method(Method::POST)
         .uri("/search")
         .header(header::CONTENT_TYPE, "application/json")
         .header("Datastar-Request", "true")
         .body(Body::from("not-json"))?;
+    assert!(matches!(
+        SignalMap::from_request(bad_json, &()).await,
+        Err(Error::Json(_))
+    ));
 
-    let result: Result<SignalMap, _> = SignalMap::from_request(request, &()).await;
-
-    let err = result.expect_err("json required");
-    assert!(matches!(err, Error::Json(_)));
-
-    Ok(())
-}
-
-#[tokio::test]
-async fn signal_extractor_missing_signal() -> Result<(), anyhow::Error> {
-    #[derive(Signal)]
-    enum SearchSignals {
-        SearchTerm(String),
-    }
-
-    use axum::{body::Body, extract::Request, http::Method};
-
-    let json_body = r#"{"otherSignal":"value"}"#;
-
-    let request = Request::builder()
+    let missing_signal = Request::builder()
         .method(Method::POST)
         .uri("/search")
         .header(header::CONTENT_TYPE, "application/json")
         .header("Datastar-Request", "true")
-        .body(Body::from(json_body))?;
-
-    let result: Result<Signal<SearchTerm>, _> =
-        Signal::<SearchTerm>::from_request(request, &()).await;
-
-    let err = result.expect_err("signal required");
-    assert!(matches!(err, Error::MissingSignal("searchTerm")));
+        .body(Body::from(r#"{"other":"x"}"#))?;
+    assert!(matches!(
+        Signal::<SearchSignals>::from_request(missing_signal, &()).await,
+        Err(Error::MissingSignal("searchTerm"))
+    ));
 
     Ok(())
 }
 
 #[tokio::test]
-async fn enum_to_html() -> Result<(), anyhow::Error> {
-    #[derive(Element)]
-    #[element("span")]
-    enum Hello {
-        World(String),
+async fn document_into_response_sets_html_content_type() -> Result<(), anyhow::Error> {
+    let doc = Document::new(html((), body((), span((), "hello"))));
+    let (parts, body) = doc.into_response().into_parts();
+
+    assert_eq!(parts.status, StatusCode::OK);
+    assert_eq!(
+        parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("text/html; charset=utf-8")
+    );
+    let bytes = axum::body::to_bytes(body, usize::MAX).await?;
+    assert_eq!(
+        String::from_utf8(bytes.to_vec())?,
+        "<!doctype html><html><body><span>hello</span></body></html>"
+    );
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn sse_events_and_stream_into_response() -> Result<(), anyhow::Error> {
+    #[derive(Signals)]
+    struct TickSignals {
+        tick: u32,
     }
 
-    async fn with_status_and_array_headers() -> Result<impl IntoResponse, anyhow::Error> {
-        let hello = Hello::World("world".into());
+    let batch = SseEvents((
+        PatchSignals::from_entries(vec![TickSignals::TICK.entry(1)?]),
+        PatchElements::new(span((), "one")),
+    ));
+    let (parts, body) = batch.into_response().into_parts();
+    assert_eq!(parts.status, StatusCode::OK);
+    assert_eq!(
+        parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("text/event-stream")
+    );
+    let batch_text = String::from_utf8(axum::body::to_bytes(body, usize::MAX).await?.to_vec())?;
+    assert!(batch_text.contains("event: datastar-patch-signals"));
+    assert!(batch_text.contains("event: datastar-patch-elements"));
 
-        Ok((
-            StatusCode::NOT_FOUND,
-            [(header::CONTENT_TYPE, "text/plain")],
-            hello.to_string(),
-        ))
-    }
+    let stream = async_stream::stream! {
+        yield PatchElements::new(span((), "first"));
+        yield PatchElements::new(span((), "second"));
+    };
+    let (parts, body) = SseStream::new(stream).into_response().into_parts();
+    assert_eq!(parts.status, StatusCode::OK);
+    assert_eq!(
+        parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("text/event-stream")
+    );
+    assert_eq!(
+        parts
+            .headers
+            .get(header::CACHE_CONTROL)
+            .and_then(|v| v.to_str().ok()),
+        Some("no-cache")
+    );
+    let streamed = String::from_utf8(axum::body::to_bytes(body, usize::MAX).await?.to_vec())?;
+    assert!(streamed.contains("data: elements <span>first</span>"));
+    assert!(streamed.contains("data: elements <span>second</span>"));
 
-    let (parts, body) = with_status_and_array_headers()
-        .await?
-        .into_response()
-        .into_parts();
-
-    assert_eq!(parts.status, StatusCode::NOT_FOUND);
-
-    let body_bytes = axum::body::to_bytes(body, usize::MAX).await?;
-    let body_str = String::from_utf8(body_bytes.to_vec())?;
-
-    assert_eq!(body_str, "<span>world</span>");
+    assert_eq!(Action::Get("/stream").to_string(), "@get('/stream')");
 
     Ok(())
 }

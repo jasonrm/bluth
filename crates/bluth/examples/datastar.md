@@ -1,437 +1,112 @@
-# Bluth Framework Guide for LLMs
+# Bluth Framework Guide
 
-This guide explains how to create HTML elements using the Bluth framework with Datastar integration for reactivity.
+Bluth renders HTML as plain Rust values implementing `Html`, paired with typed Datastar signals, targets, actions, and SSE responses.
 
 ## Core Structure
 
-Every element uses the `#[derive(Element)]` macro with optional configuration attributes:
+HTML tags are functions in `bluth::el` taking `(attrs, children)` (or `(attrs)` for HTML5 void elements like `input`, `meta`, `link`, `img`). Attributes live in `bluth::attr` and Datastar helpers live in `bluth::datastar` (aliased as `bluth::ds`).
 
 ```rust
-#[derive(Element)]
-#[element("div")]
-#[attr(id = "my-element", class = "container")]
-struct MyComponent {
-    // fields become content or children
-}
+use bluth::attr::{class, id};
+use bluth::el::{div, span};
+
+let card = div(
+    (id("greeting"), class("container")),
+    span((), "Hello <world>"), // automatically escaped to &lt;world&gt;
+);
 ```
 
-## Element Definition
+## Composition Combinators
 
-### Basic Element
-
-- Use `#[element("tag")]` to specify the HTML tag (e.g., `div`, `span`, `input`, `time`)
-- Without `#[element("tag")]`, the struct renders only its children (no wrapper tag)
-- Use `#[attr(...)]` for HTML attributes
-
-```rust
-#[derive(Element)]
-#[element("time")]
-#[attr(
-    id = "date-time",
-    datetime = "{date_time}",
-    class = "rounded bg-gray-600 text-gray-300 px-2 py-2 tabular-nums"
-)]
-#[format("{} @ {}", date_time.format("%Y-%m-%d"), date_time.format("%H:%M:%S"))]
-pub struct DateTimeDisplay {
-    date_time: DateTime<Utc>,
-}
-```
-
-### Attribute Interpolation
-
-Use `{field_name}` to interpolate field values into attributes:
-
-```rust
-#[derive(Element)]
-#[element("div")]
-#[attr(id = "user-{user_id}", data_name = "{name}")]
-struct UserCard {
-    user_id: u64,
-    name: String,
-}
-```
-
-## Nested Elements (Children)
-
-Mark fields as child elements with `#[element]` or `#[element("tag")]`:
-
-```rust
-#[derive(Element)]
-#[element("div")]
-struct Container {
-    #[element("h1")]
-    #[attr(class = "title")]
-    title: String,
-
-    #[element("p")]
-    description: String,
-
-    #[element]  // No tag wrapper, just renders the child
-    footer: FooterComponent,
-}
-```
-
-### Empty Elements
-
-Use `()` as the field type for self-closing or empty elements:
-
-```rust
-#[derive(Element)]
-struct Form {
-    #[element("input")]
-    #[attr(type = "text", name = "username")]
-    username_input: (),
-
-    #[element("input")]
-    #[attr(type = "submit", value = "Submit")]
-    submit_button: (),
-}
-```
-
-### Collections
-
-Use `Vec<T>` for repeating elements:
-
-```rust
-#[derive(Element)]
-#[element("ul")]
-struct TodoList {
-    #[element("li")]
-    items: Vec<String>,
-}
-```
-
-## Formatting
-
-### Custom Format Strings
-
-Use `#[format("...")]` to customize element content:
-
-```rust
-#[derive(Element)]
-#[element("span")]
-#[format("({}, {})", point.x, point.y)]
-struct PointDisplay {
-    point: Point,
-}
-```
-
-### Optional Values with Fallback
-
-Use `#[map_or("default")]` for `Option` types:
-
-```rust
-#[derive(Element)]
-#[element("td")]
-#[map_or("-")]
-struct PriceCell {
-    price: Option<u64>,
-}
-```
-
-Combined with format:
-
-```rust
-#[element("td")]
-#[map_or("-")]
-#[format("{:.2}")]
-value: Option<f64>,
-```
+- `()` — empty attributes or empty children
+- Tuples `(a, b, c)` — zero-allocation fragments or multiple attributes (up to 16 elements)
+- `Option<T>` — omitted when `None`
+- `Either<L, R>` — conditional branches returning different `Html` or `Attrs` types
+- `each(items, |item| ...)` — zero-allocation rendering over any `AsRef<[T]>` (slice, array, or `Vec<T>`)
+- `MapOr { value, fallback }` — fallback rendering for `Option<T>`
+- `formatted(|f| write!(f, ...))` — lazy, HTML-escaped formatting without heap allocation
+- `Text(display_value)` — render any `Display` value with HTML escaping
+- `Raw(display_value)` — explicit escape hatch for trusted HTML
 
 ## Signals (Reactive State)
 
-### Defining Signals
-
-Create a signal enum with `#[derive(Signal)]`:
+Define reactive state as a struct with `#[derive(Signals)]`:
 
 ```rust
-#[derive(Signal)]
-pub enum AppSignals {
-    UserName(String),
-    SearchTerm(Option<String>),
-    #[signal(name = "pageNum")]  // Custom signal name
-    PageNumber(i32),
+use bluth::Signals;
+
+#[derive(Default, Signals)]
+pub struct SearchSignals {
+    pub search_query: String,
+    pub is_loading: bool,
+    #[signal(name = "pageNum")]
+    pub page_number: i32,
 }
 ```
 
-### Using Signals in Elements
+Each field generates a scoped `SignalKey<T>` constant (`SearchSignals::SEARCH_QUERY`, `SearchSignals::IS_LOADING`, `SearchSignals::PAGE_NUMBER`) and implements `Signals` for JSON serialization and Axum extraction (`Signal<SearchSignals>`).
 
-Use `SignalValue<T>` to hold signal values:
+## Datastar Attributes & Targets
 
-```rust
-#[derive(Element)]
-struct SearchBar {
-    search_term: SignalValue<SearchTerm>,
-
-    #[element("input")]
-    #[attr(data_bind = search_term, id = "search-input")]
-    input: (),
-}
-```
-
-### Signal Binding Methods
-
-1. **Selector type**: `data_bind = UserName` (uses the signal type directly)
-2. **Field reference**: `data_bind = search_term` (field has `SignalValue<SearchTerm>` type)
-3. **String literal**: `data_bind = "legacySignal"` (raw string)
-
-## Datastar Attributes
-
-Use quoted attribute names for datastar attributes with special characters.
-
-### Core Attributes
-
-| Attribute | Purpose | Example |
-|-----------|---------|---------|
-| `data_bind` | Two-way binding to signal | `data_bind = search_term` |
-| `data-signals:name` | Define local signal | `"data-signals:_{id}" = "false"` |
-| `data-text` | Reactive text content | `data_text = "$userName"` |
-| `data-show` | Conditional visibility | `"data-show" = "$isVisible"` |
-| `data-class:classname` | Conditional class | `"data-class:hidden" = "!$isOpen"` |
-| `data-attr:attrname` | Dynamic attribute | `"data-attr:disabled" = "$isLoading"` |
-| `data-style` | Dynamic styles | `"data-style" = "{ color: $textColor }"` |
-| `data-computed` | Computed expression | `"data-computed" = r#"fullName = $first + " " + $last"#` |
-| `data-ref` | Element reference | `data_ref = "myElement"` |
-| `data-init` | Run expression on load (page load, DOM patch, attr change) | `"data-init" = "@get('/api/data')"` |
-| `data-effect` | Side effects | `"data-effect" = "console.log($value)"` |
-| `data-indicator` | Loading indicator | `data_indicator = "loading"` |
-| `data-ignore` | Skip processing | `data_ignore` |
-| `data-ignore-morph` | Skip morphing | `data_ignore_morph` |
-| `data-preserve-attr` | Preserve during morph | `data_preserve_attr = "value"` |
-| `data-json-signals` | JSON signal init | `"data-json-signals" = r#"{"items": []}"#` |
-
-### Event Handlers
-
-| Attribute | Purpose | Example |
-|-----------|---------|---------|
-| `data-on:event` | Event handler | `"data-on:click" = "$count++"` |
-| `data-on:event__modifier` | With modifier | `"data-on:input__debounce.200ms" = "@post('/search')"` |
-| `data-on:click__outside` | Click outside | `"data-on:click__outside" = "$isOpen = false"` |
-| `data-on-intersect` | Intersection observer | `"data-on-intersect" = "@get('/load-more')"` |
-| `data-on-interval` | Interval-based | `"data-on-interval.1000ms" = "@get('/refresh')"` |
-| `data-on-signal-patch` | Signal change | `"data-on-signal-patch" = "console.log('changed')"` |
-| `data-on-signal-patch-filter` | Filtered signal change | `"data-on-signal-patch-filter" = "userName"` |
-
-### Event Modifiers
-
-Common modifiers for `data-on`:
-- `__debounce.Xms` - Debounce the event
-- `__throttle.Xms` - Throttle the event
-- `__once` - Only fire once
-- `__prevent` - preventDefault()
-- `__stop` - stopPropagation()
-- `__outside` - Trigger on clicks outside element
-- `__window` - Listen on window
-- `__document` - Listen on document
-
-### Server Actions
-
-Use `@` prefix for server actions:
-- `@get('/path')` - GET request
-- `@post('/path')` - POST request
-- `@put('/path')` - PUT request
-- `@patch('/path')` - PATCH request
-- `@delete('/path')` - DELETE request
-
-### Loading Data on Page Load
-
-Use `data-init` with a server action to fetch data when the element first appears:
+Use `Target` to keep DOM `id`s and SSE selectors in sync, and `Action` / `On` / `OnInterval` for typed events:
 
 ```rust
-#[derive(Element)]
-#[element("div")]
-#[attr("data-init" = "@get('/api/data')")]
-struct DataContainer {
-    #[element]
-    body: TableBody,
-}
-```
+use std::time::Duration;
+use bluth::attr::{class, kind, placeholder};
+use bluth::datastar::{Action, On, Target, bind, indicator, signals_of};
+use bluth::el::{button, div, form, input};
+use bluth::define_url;
 
-## Dynamic Classes (CVA Pattern)
+define_url!(SearchUrl, "/search");
+const SEARCH_RESULTS: Target = Target("search-results");
 
-For complex class logic, compute classes in a method:
+let initial = SearchSignals::default();
 
-```rust
-#[derive(Element)]
-#[element("button")]
-#[attr(class = self.class())]
-pub struct Button<T: Display> {
-    intent: ButtonIntent,
-    size: ButtonSize,
-    disabled: bool,
-
-    #[element]
-    content: T,
-}
-
-impl<T: Display> Button<T> {
-    fn class(&self) -> String {
-        let mut classes = vec!["btn"];
-        
-        match self.intent {
-            ButtonIntent::Primary => classes.push("btn-primary"),
-            ButtonIntent::Secondary => classes.push("btn-secondary"),
-        }
-        
-        if self.disabled {
-            classes.push("opacity-50 cursor-not-allowed");
-        }
-        
-        classes.join(" ")
-    }
-}
-```
-
-## Unique IDs for Dynamic Components
-
-Use `Ulid` for generating unique IDs:
-
-```rust
-use ulid::Ulid;
-
-#[derive(Element)]
-#[element("div")]
-#[attr(
-    id = "_{id}",
-    "data-signals:_{id}" = "false",
-    "data-on:click__outside" = "$_{id} = false",
-)]
-pub struct Dropdown<T: Display> {
-    id: Ulid,
-
-    #[element("button")]
-    #[attr("data-on:click" = "$_{id} = !$_{id}")]
-    toggle: Button<T>,
-
-    #[element("div")]
-    #[attr("data-class:hidden" = "!$_{id}")]
-    content: T,
-}
-
-impl<T: Display> Dropdown<T> {
-    pub fn new(toggle: Button<T>, content: T) -> Self {
-        Self {
-            id: Ulid::new(),
-            toggle,
-            content,
-        }
-    }
-}
-```
-
-## SSE/Patch Responses
-
-Return elements as patch responses for live updates:
-
-```rust
-pub async fn update_results(
-    Signal(search_term): Signal<SearchTerm>,
-) -> Result<impl IntoResponse, AppError> {
-    let content = SearchResults {
-        results: search_term,
-    };
-
-    Ok(PatchElements::new(vec![content]))
-}
-```
-
-Addressed inner patches use a struct update from `new`:
-
-```rust
-Ok(PatchElements {
-    selector: Some("#search-results".into()),
-    mode: PatchMode::Inner,
-    ..PatchElements::new(vec![content])
-})
-```
-
-Signals use the same shape:
-
-```rust
-Ok(PatchSignals {
-    only_if_missing: true,
-    ..PatchSignals::new(vec![s])
-})
-```
-
-`OnInterval` is the `data-on-interval` attribute:
-
-```rust
-OnInterval {
-    duration: Duration::from_secs(1),
-    leading: true,
-    view_transition: false,
-}
-```
-
-## Complete Example
-
-```rust
-use bluth::{Element, Signal, SignalValue};
-use ulid::Ulid;
-
-#[derive(Signal)]
-pub enum Signals {
-    SearchQuery(Option<String>),
-    IsLoading(bool),
-}
-
-#[derive(Element)]
-#[element("div")]
-#[attr(id = "search-results")]
-#[map_or("No results found")]
-pub struct SearchResults {
-    results: Option<String>,
-}
-
-#[derive(Element)]
-#[element("div")]
-#[attr(class = "search-container")]
-pub struct SearchBar {
-    search_query: SignalValue<SearchQuery>,
-
-    #[element("input")]
-    #[attr(
-        id = "search-input",
-        data_bind = search_query,
-        "data-on:input__debounce.300ms" = "@post('/api/search')",
-        "type" = "text",
-        placeholder = "Search...",
-        class = "input input-bordered"
-    )]
-    input: (),
-
-    #[element("div")]
-    #[attr(
-        "data-show" = "$isLoading",
-        class = "loading-spinner"
-    )]
-    loading: (),
-
-    #[element]
-    results: SearchResults,
-}
-
-impl SearchBar {
-    pub fn new(query: SignalValue<SearchQuery>) -> Self {
-        Self {
-            search_query: query.clone(),
-            input: (),
-            loading: (),
-            results: SearchResults {
-                results: query.0,
+let view = form(
+    (
+        signals_of(&initial)?,
+        On {
+            prevent: true,
+            ..On::new("submit", Action::Post(SearchUrl))
+        },
+    ),
+    (
+        input((
+            kind("text"),
+            placeholder("Search…"),
+            bind(SearchSignals::SEARCH_QUERY),
+            indicator(SearchSignals::IS_LOADING),
+            On {
+                debounce: Some(Duration::from_millis(200)),
+                ..On::new("input", Action::Post(SearchUrl))
             },
-        }
-    }
-}
+        )),
+        button(kind("submit"), "Search"),
+        div((SEARCH_RESULTS.id(), class("results")), ()),
+    ),
+);
 ```
 
-## Best Practices
+## SSE Responses & Streaming
 
-1. **Use unique IDs** - Generate with `Ulid::new()` for dynamic components
-2. **Interpolate IDs in signals** - `"data-signals:_{id}"` ensures unique signal names
-3. **Prefer signal types over strings** - `data_bind = SearchTerm` instead of `data_bind = "searchTerm"`
-4. **Use raw strings for JS** - `r#"..."#` when embedding JavaScript with quotes
-5. **Self-closing elements** - Use `()` as the field type for empty elements
-6. **Composable components** - Nest elements by including them as fields with `#[element]`
-7. **Avoid comments** - Code should be self-explanatory; only add comments for warnings or non-obvious behavior
+- Single patch: `PatchElements` or `PatchSignals`
+- Combined events: `SseEvents((patch_signals, patch_elements))`
+- Streaming over time: `SseStream::new(stream)` (sets `text/event-stream` and `no-cache`)
+
+```rust
+use axum::response::IntoResponse;
+use bluth::datastar::{PatchElements, PatchMode, PatchSignals, SseEvents};
+use bluth::Signal;
+
+pub async fn search(Signal(signals): Signal<SearchSignals>) -> impl IntoResponse {
+    let clear_loading = PatchSignals::from_entries(vec![
+        SearchSignals::IS_LOADING.entry(false).expect("serialize"),
+    ]);
+    let update = PatchElements {
+        selector: Some(SEARCH_RESULTS.selector()),
+        mode: PatchMode::Inner,
+        ..PatchElements::new(signals.search_query)
+    };
+    SseEvents((clear_loading, update))
+}
+```

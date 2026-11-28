@@ -136,8 +136,11 @@ name = "bluth"
 version = "0.2.0"
 dependencies = [
  "anyhow",
+ "async-stream",
  "axum",
  "bluth_macros",
+ "bytes",
+ "futures-core",
  "serde",
  "serde_json",
  "strum",
@@ -152,10 +155,7 @@ dependencies = [
  "async-stream",
  "axum",
  "bluth",
- "bytes",
  "encre-css",
- "http-body-util",
- "hyper",
  "lambda_http",
  "minifier",
  "reqwest",

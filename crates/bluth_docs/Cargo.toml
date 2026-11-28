@@ -11,9 +11,6 @@ axum = "0.8"
 lambda_http = "0.14"
 tokio = { version = "1", features = ["macros", "time"] }
 async-stream = "0.3"
-http-body-util = "0.1"
-hyper = "1.5"
-bytes = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

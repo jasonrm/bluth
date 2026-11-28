@@ -1,9 +1,51 @@
-pub use bluth_macros::{Element, Signal};
+pub use bluth_macros::Signals;
+
+pub mod attr;
+pub mod datastar;
+pub mod el;
+pub mod error;
+pub mod html;
+pub mod signal;
+
+#[cfg(feature = "axum")]
+pub mod request;
+
+pub use datastar as ds;
+pub use el::{Document, El, VoidEl};
+pub use error::Error;
+pub use html::{Attrs, Each, Either, Formatted, Html, MapOr, Raw, Rendered, Text, each, formatted};
+pub use signal::{SignalEntry, SignalKey, SignalMap, SignalRef, Signals};
+
+#[cfg(feature = "axum")]
+pub use request::Signal;
+
+#[doc(hidden)]
+pub fn encode_path_segment(segment: &str) -> std::borrow::Cow<'_, str> {
+    urlencoding::encode(segment)
+}
 
 #[macro_export]
 macro_rules! define_url {
+    ($name:ident, $prefix:literal $(,)?) => {
+        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+        pub struct $name;
+
+        impl $name {
+            pub const PATTERN: &'static str = $prefix;
+
+            pub fn path(&self) -> String {
+                String::from($prefix)
+            }
+        }
+
+        impl ::core::fmt::Display for $name {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.write_str($prefix)
+            }
+        }
+    };
     ($name:ident, $prefix:literal, $($param:ident: $ty:ty),+ $(,)?) => {
-        #[derive(serde::Deserialize)]
+        #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
         pub struct $name {
             $(pub $param: $ty),+
         }
@@ -16,12 +58,19 @@ macro_rules! define_url {
             }
 
             pub fn path(&self) -> String {
-                let mut s = String::from($prefix);
+                self.to_string()
+            }
+        }
+
+        impl ::core::fmt::Display for $name {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.write_str($prefix)?;
                 $(
-                    s.push('/');
-                    s.push_str(&self.$param.to_string());
+                    f.write_str("/")?;
+                    let raw = self.$param.to_string();
+                    f.write_str(&$crate::encode_path_segment(&raw))?;
                 )+
-                s
+                Ok(())
             }
         }
     };
@@ -29,125 +78,3 @@ macro_rules! define_url {
 
 #[cfg(test)]
 mod tests;
-
-use std::fmt::Display;
-
-pub mod datastar;
-pub mod error;
-pub mod html;
-pub mod signal;
-
-#[cfg(feature = "axum")]
-pub mod request;
-
-pub use error::Error;
-pub use signal::{OptionalDisplay, SignalEnum, SignalMap, SignalName, SignalValue};
-
-#[cfg(feature = "axum")]
-pub use request::Signal;
-
-#[derive(Element)]
-pub struct Document<T>
-where
-    T: Display,
-{
-    #[element]
-    doctype: &'static str,
-
-    #[element]
-    html: Html<T>,
-}
-
-impl<T> Document<T>
-where
-    T: Display,
-{
-    pub fn new(html: Html<T>) -> Self {
-        Self {
-            doctype: "<!doctype html>",
-            html,
-        }
-    }
-}
-
-#[derive(Element)]
-#[element("html")]
-pub struct Html<T>
-where
-    T: Display,
-{
-    #[attr]
-    pub lang: &'static str,
-
-    #[element]
-    pub head: Head,
-
-    #[element]
-    pub body: Body<T>,
-}
-
-#[derive(Element)]
-#[element("body")]
-pub struct Body<T>
-where
-    T: Display,
-{
-    #[attr]
-    pub class: &'static str,
-
-    #[element]
-    pub children: Vec<T>,
-}
-
-#[derive(Element)]
-#[element("head")]
-pub struct Head {
-    #[element]
-    pub meta: Vec<Meta>,
-
-    #[element("title")]
-    pub title: &'static str,
-
-    #[element]
-    pub link: Vec<Link>,
-
-    #[element]
-    pub script: Vec<Script>,
-}
-
-#[derive(Element)]
-#[element("meta")]
-pub struct Meta {
-    #[attr]
-    pub charset: Option<&'static str>,
-
-    #[attr]
-    pub name: Option<&'static str>,
-
-    #[attr]
-    pub content: Option<&'static str>,
-}
-
-#[derive(Element)]
-#[element("link")]
-#[attr(rel = "stylesheet")]
-pub struct Link {
-    #[attr]
-    pub id: Option<&'static str>,
-
-    #[attr]
-    pub href: &'static str,
-}
-
-#[derive(Element)]
-#[element("script")]
-pub struct Script {
-    #[attr]
-    pub src: &'static str,
-
-    #[attr(name = "async")]
-    pub async_: bool,
-
-    #[attr(name = "type")]
-    pub type_: &'static str,
-}

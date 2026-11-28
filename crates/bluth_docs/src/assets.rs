@@ -56,7 +56,7 @@ impl Asset {
             .and_then(|value| value.to_str().ok())
             == Some(self.etag);
 
-        let response = if not_modified {
+        if not_modified {
             (
                 StatusCode::NOT_MODIFIED,
                 [
@@ -77,8 +77,7 @@ impl Asset {
                 self.bytes,
             )
                 .into_response()
-        };
-        response
+        }
     }
 
     pub async fn get(
@@ -88,10 +87,9 @@ impl Asset {
         use axum::http::StatusCode;
         use axum::response::IntoResponse;
 
-        let response = match Self::from_path(&name) {
+        match Self::from_path(&name) {
             Some(asset) => asset.response(&headers),
             None => (StatusCode::NOT_FOUND, "not found").into_response(),
-        };
-        response
+        }
     }
 }

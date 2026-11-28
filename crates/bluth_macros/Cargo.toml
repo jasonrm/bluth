@@ -11,10 +11,6 @@ categories = ["web-programming"]
 [lib]
 proc-macro = true
 
-[features]
-default = []
-axum = []
-
 [dependencies]
 syn = { version = "2", features = ["full"] }
 quote = "1"

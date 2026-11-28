@@ -1,424 +1,191 @@
-use crate::{Element, Signal, SignalEnum, SignalMap, SignalName, SignalValue};
+use std::time::Duration;
+
+use crate::attr::{class, kind};
+use crate::datastar::{
+    Action, On, OnInterval, PatchElements, PatchMode, PatchSignals, SseEvents, Target, bind,
+    class_when, indicator, init, on_interval, show, signals_of, text,
+};
+use crate::el::{div, form, input, span};
+use crate::{SignalEntry, SignalMap, Signals};
 
 #[test]
-fn data_bind_with_signal_selector() {
-    #[derive(Signal)]
-    enum BindSignals {
-        UserName(String),
+fn signals_derive_keys_and_map_roundtrip() {
+    #[derive(Debug, PartialEq, Signals)]
+    struct SearchSignals {
+        search_query: String,
+        is_loading: bool,
+        #[signal(name = "pageNum")]
+        page_number: i32,
     }
 
-    #[derive(Element)]
-    struct Hello {
+    assert_eq!(SearchSignals::SEARCH_QUERY.name, "searchQuery");
+    assert_eq!(SearchSignals::IS_LOADING.name, "isLoading");
+    assert_eq!(SearchSignals::PAGE_NUMBER.name, "pageNum");
+    assert_eq!(
+        SearchSignals::SEARCH_QUERY.reference().to_string(),
+        "$searchQuery"
+    );
+
+    let initial = SearchSignals {
+        search_query: "rust".into(),
+        is_loading: false,
+        page_number: 2,
+    };
+
+    let map = initial.signal_map().expect("signal map");
+    assert_eq!(map.values["searchQuery"], serde_json::json!("rust"));
+    assert_eq!(map.values["isLoading"], serde_json::json!(false));
+    assert_eq!(map.values["pageNum"], serde_json::json!(2));
+
+    let restored = SearchSignals::from_signal_map(&map).expect("restore");
+    assert_eq!(restored, initial);
+}
+
+#[test]
+fn datastar_attributes_and_target_render_safely() {
+    #[derive(Signals)]
+    struct SearchSignals {
+        search_query: String,
+        is_loading: bool,
+    }
+
+    const RESULTS: Target = Target("search-results");
+
+    let initial = SearchSignals {
+        search_query: String::new(),
+        is_loading: false,
+    };
+
+    let ui = form(
+        (
+            signals_of(&initial).expect("signals"),
+            On {
+                prevent: true,
+                ..On::new("submit", Action::Post("/search"))
+            },
+        ),
+        (
+            input((
+                kind("text"),
+                bind(SearchSignals::SEARCH_QUERY),
+                indicator(SearchSignals::IS_LOADING),
+                On {
+                    debounce: Some(Duration::from_millis(200)),
+                    ..On::new("input", Action::Post("/search"))
+                },
+            )),
+            span(
+                (
+                    show(SearchSignals::IS_LOADING),
+                    text(SearchSignals::SEARCH_QUERY),
+                    class_when("hidden", "!$isLoading"),
+                ),
+                (),
+            ),
+            div(
+                (RESULTS.id(), class("results"), init(Action::Get("/init"))),
+                (),
+            ),
+        ),
+    );
+
+    let html = ui.to_string();
+    assert!(
+        html.contains(
+            r#"data-signals="{&quot;isLoading&quot;:false,&quot;searchQuery&quot;:&quot;&quot;}""#
+        ) || html.contains(
+            r#"data-signals="{&quot;searchQuery&quot;:&quot;&quot;,&quot;isLoading&quot;:false}""#
+        )
+    );
+    assert!(html.contains(r#"data-on:submit__prevent="@post('/search')""#));
+    assert!(html.contains(r#"data-bind="searchQuery""#));
+    assert!(html.contains(r#"data-indicator="isLoading""#));
+    assert!(html.contains(r#"data-on:input__debounce.200ms="@post('/search')""#));
+    assert!(html.contains(r#"data-show="$isLoading""#));
+    assert!(html.contains(r#"data-text="$searchQuery""#));
+    assert!(html.contains(r#"data-class:hidden="!$isLoading""#));
+    assert!(html.contains(r#"id="search-results""#));
+    assert!(html.contains(r#"data-init="@get('/init')""#));
+    assert_eq!(RESULTS.selector(), "#search-results");
+}
+
+#[test]
+fn on_interval_formats_modifiers_and_attribute() {
+    let interval = OnInterval {
+        duration: Duration::from_secs(2),
+        leading: true,
+        view_transition: true,
+    };
+    assert_eq!(
+        interval.to_string(),
+        "data-on-interval__duration.2s.leading__viewtransition"
+    );
+
+    let ms = OnInterval::new(Duration::from_millis(500));
+    assert_eq!(ms.to_string(), "data-on-interval__duration.500ms");
+
+    let node = span(on_interval(ms, Action::Get("/tick")), "…");
+    assert_eq!(
+        node.to_string(),
+        r#"<span data-on-interval__duration.500ms="@get('/tick')">…</span>"#
+    );
+}
+
+#[test]
+fn patch_elements_and_signals_and_sse_events() {
+    #[derive(Signals)]
+    struct CounterSignals {
+        count: i32,
+    }
+
+    const COUNT: Target = Target("count");
+
+    let elements = PatchElements {
+        selector: Some(COUNT.selector()),
+        mode: PatchMode::Inner,
+        ..PatchElements::new(span((), "1 < 2"))
+    };
+    let signals = PatchSignals {
+        only_if_missing: true,
+        ..PatchSignals::from_entries(vec![
+            SignalEntry::new(CounterSignals::COUNT, 1).expect("entry"),
+        ])
+    };
+
+    let combined = SseEvents((signals, elements)).to_string();
+    assert!(combined.contains("event: datastar-patch-signals\n"));
+    assert!(combined.contains("data: onlyIfMissing true\n"));
+    assert!(combined.contains("data: signals {\"count\":1}\n\n"));
+    assert!(combined.contains("event: datastar-patch-elements\n"));
+    assert!(combined.contains("data: selector #count\n"));
+    assert!(combined.contains("data: mode inner\n"));
+    assert!(combined.contains("data: elements <span>1 &lt; 2</span>\n\n"));
+}
+
+#[test]
+fn patch_elements_splits_multiline_html() {
+    let patch = PatchElements::new(div((), "line 1\nline 2"));
+    let sse = patch.to_string();
+    assert!(sse.contains("data: elements <div>line 1\n"));
+    assert!(sse.contains("data: elements line 2</div>\n"));
+    assert!(!sse.contains("data: mode"));
+    assert!(!sse.contains("data: selector"));
+}
+
+#[test]
+fn signal_map_merges_typed_entries() {
+    #[derive(Signals)]
+    struct UserSignals {
         user_name: String,
-
-        #[element("input")]
-        #[attr(
-            data_bind = UserName,
-            "data-on:keydown" = "@get(/hello)",
-            value = "{user_name}"
-        )]
-        input: (),
-    }
-
-    let hello = Hello {
-        user_name: "John Doe".to_string(),
-        input: (),
-    };
-
-    let html = hello.to_string();
-
-    assert_eq!(
-        html,
-        "<input data-bind=\"userName\" data-on:keydown=\"@get(/hello)\" value=\"John Doe\"/>"
-    );
-}
-
-#[test]
-fn data_bind_with_field_bound_signal() {
-    #[derive(Signal)]
-    enum SearchSignals {
-        SearchTerm(Option<String>),
-    }
-
-    #[derive(Element)]
-    struct SearchBar {
-        search_term: SignalValue<SearchTerm>,
-
-        #[element("input")]
-        #[attr(data_bind = search_term, id = "search-input")]
-        input: (),
-    }
-
-    let search_bar = SearchBar {
-        search_term: SignalValue::new(Some("hello".to_string())),
-        input: (),
-    };
-
-    let html = search_bar.to_string();
-
-    assert_eq!(
-        html,
-        "<input data-bind=\"searchTerm\" id=\"search-input\"/>"
-    );
-}
-
-#[test]
-fn data_bind_with_field_bound_custom_signal_name() {
-    #[derive(Signal)]
-    enum PageSignals {
         #[signal(name = "pageNum")]
-        PageNumber(i32),
+        page_number: i32,
     }
 
-    #[derive(Element)]
-    struct PageNav {
-        page_num: SignalValue<PageNumber>,
-
-        #[element("span")]
-        #[attr(data_bind = page_num)]
-        display: (),
-    }
-
-    let nav = PageNav {
-        page_num: SignalValue::new(42),
-        display: (),
-    };
-
-    let html = nav.to_string();
-
-    assert_eq!(html, "<span data-bind=\"pageNum\"></span>");
-}
-
-#[test]
-fn data_bind_with_nested_element_signals() {
-    #[derive(Signal)]
-    enum NestedSignals {
-        UserName(String),
-        SearchTerm(Option<String>),
-    }
-
-    #[derive(Element)]
-    struct Inner {
-        inner_signal: SignalValue<UserName>,
-
-        #[element("input")]
-        #[attr(data_bind = inner_signal)]
-        input: (),
-    }
-
-    #[derive(Element)]
-    struct Outer {
-        outer_signal: SignalValue<SearchTerm>,
-
-        #[element("div")]
-        #[attr(data_bind = outer_signal)]
-        wrapper: (),
-
-        #[element]
-        inner: Inner,
-    }
-
-    let outer = Outer {
-        outer_signal: SignalValue::new(Some("query".to_string())),
-        wrapper: (),
-        inner: Inner {
-            inner_signal: SignalValue::new("user".to_string()),
-            input: (),
-        },
-    };
-
-    let html = outer.to_string();
-
-    assert_eq!(
-        html,
-        "<div data-bind=\"searchTerm\"></div><input data-bind=\"userName\"/>"
-    );
-}
-
-#[test]
-fn data_bind_with_string_literal() {
-    #[derive(Element)]
-    struct Hello {
-        #[element("input")]
-        #[attr(data_bind = "legacySignal")]
-        input: (),
-    }
-
-    let hello = Hello { input: () };
-
-    let html = hello.to_string();
-
-    assert_eq!(html, "<input data-bind=\"legacySignal\"/>");
-}
-
-#[test]
-fn data_text() {
-    #[derive(Element)]
-    struct Hello {
-        #[element("span")]
-        #[attr(data_text = "$userName")]
-        output: (),
-    }
-
-    let hello = Hello { output: () };
-
-    let html = hello.to_string();
-
-    assert_eq!(html, "<span data-text=\"$userName\"></span>");
-}
-
-#[test]
-fn data_computed_with_quotes() {
-    #[derive(Element)]
-    #[element("div")]
-    #[attr("data-computed" = r#"msg = "Hello " + name"#)]
-    struct Hello {
-        #[element("span")]
-        output: (),
-    }
-
-    let hello = Hello { output: () };
-
-    let html = hello.to_string();
-
-    assert_eq!(
-        html,
-        "<div data-computed=\"msg = &quot;Hello &quot; + name\"><span></span></div>"
-    );
-}
-
-#[test]
-fn data_computed_with_complex_js() {
-    #[derive(Element)]
-    #[element("div")]
-    #[attr(
-        "data-timestamp" = "{timestamp}",
-        "data-computed" = r#"formattedTime = "UTC: " + new Intl.DateTimeFormat('en-US', { dateStyle: 'short' }).format(new Date(parseInt($el.dataset.timestamp)))"#
-    )]
-    struct DateTimeDisplay {
-        timestamp: i64,
-
-        #[element("p")]
-        #[attr("data-text" = "formattedTime")]
-        display: (),
-    }
-
-    let display = DateTimeDisplay {
-        timestamp: 1234567890000,
-        display: (),
-    };
-
-    let html = display.to_string();
-
-    assert_eq!(
-        html,
-        "<div data-timestamp=\"1234567890000\" data-computed=\"formattedTime = &quot;UTC: &quot; + new Intl.DateTimeFormat('en-US', { dateStyle: 'short' }).format(new Date(parseInt($el.dataset.timestamp)))\"><p data-text=\"formattedTime\"></p></div>"
-    );
-}
-
-#[test]
-fn interpolated_value_with_special_chars() {
-    #[derive(Element)]
-    #[element("div")]
-    #[attr("data-label" = "{label}")]
-    struct Hello {
-        label: String,
-    }
-
-    let hello = Hello {
-        label: r#"Say "Hello" & <wave>"#.to_string(),
-    };
-
-    let html = hello.to_string();
-
-    assert_eq!(
-        html,
-        "<div data-label=\"Say &quot;Hello&quot; &amp; &lt;wave&gt;\"></div>"
-    );
-}
-
-#[test]
-fn selector_has_correct_name() {
-    #[derive(Signal)]
-    enum NameSignals {
-        UserName(String),
-        SearchTerm(Option<String>),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    assert_eq!(UserName::NAME, "userName");
-    assert_eq!(SearchTerm::NAME, "searchTerm");
-    assert_eq!(PageNumber::NAME, "pageNum");
-}
-
-#[test]
-fn selector_as_ref_str() {
-    #[derive(Signal)]
-    enum RefSignals {
-        UserName(String),
-        SearchTerm(Option<String>),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    assert_eq!(UserName.as_ref(), "userName");
-    assert_eq!(SearchTerm.as_ref(), "searchTerm");
-    assert_eq!(PageNumber.as_ref(), "pageNum");
-}
-
-#[test]
-fn wrap_and_extract() {
-    #[derive(Signal)]
-    enum WrapSignals {
-        UserName(String),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    let signal = UserName::from_value("hello".to_string());
-    assert!(matches!(&signal, WrapSignals::UserName(s) if s == "hello"));
-
-    let extracted = UserName::value(&signal);
-    assert_eq!(extracted, Some(&"hello".to_string()));
-
-    let wrong_signal = PageNumber::from_value(42);
-    assert_eq!(UserName::value(&wrong_signal), None);
-}
-
-#[test]
-fn into_inner() {
-    #[derive(Signal)]
-    enum OwnedSignals {
-        UserName(String),
-        SearchTerm(Option<String>),
-    }
-
-    let signal = SearchTerm::from_value(Some("query".to_string()));
-    let inner = SearchTerm::owned(signal);
-    assert_eq!(inner, Some(Some("query".to_string())));
-
-    let wrong_signal = UserName::from_value("test".to_string());
-    let inner = SearchTerm::owned(wrong_signal);
-    assert_eq!(inner, None);
-}
-
-#[test]
-fn signal_enum_signal_name() {
-    #[derive(Signal)]
-    enum NameSignals {
-        UserName(String),
-        SearchTerm(Option<String>),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    let signal = NameSignals::UserName("test".to_string());
-    assert_eq!(signal.name(), "userName");
-
-    let signal = NameSignals::SearchTerm(None);
-    assert_eq!(signal.name(), "searchTerm");
-
-    let signal = NameSignals::PageNumber(1);
-    assert_eq!(signal.name(), "pageNum");
-}
-
-#[test]
-fn signal_enum_to_json_value() {
-    #[derive(Signal)]
-    enum JsonSignals {
-        UserName(String),
-        SearchTerm(Option<String>),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    let signal = JsonSignals::UserName("test".to_string());
-    assert_eq!(signal.json().expect("json"), serde_json::json!("test"));
-
-    let signal = JsonSignals::SearchTerm(Some("query".to_string()));
-    assert_eq!(signal.json().expect("json"), serde_json::json!("query"));
-
-    let signal = JsonSignals::SearchTerm(None);
-    assert_eq!(signal.json().expect("json"), serde_json::Value::Null);
-
-    let signal = JsonSignals::PageNumber(42);
-    assert_eq!(signal.json().expect("json"), serde_json::json!(42));
-}
-
-#[test]
-fn signal_enum_serialize() {
-    #[derive(Signal)]
-    enum SerializeSignals {
-        UserName(String),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    let signal = SerializeSignals::UserName("john".to_string());
-    let json = serde_json::to_string(&signal).unwrap();
-    assert_eq!(json, r#"{"userName":"john"}"#);
-
-    let signal = SerializeSignals::PageNumber(5);
-    let json = serde_json::to_string(&signal).unwrap();
-    assert_eq!(json, r#"{"pageNum":5}"#);
-}
-
-#[test]
-fn signal_enum_clone() {
-    #[derive(Signal)]
-    enum CloneSignals {
-        UserName(String),
-    }
-
-    let signal = CloneSignals::UserName("test".to_string());
-    let cloned = signal.clone();
-    assert!(matches!(cloned, CloneSignals::UserName(s) if s == "test"));
-}
-
-#[test]
-fn signal_enum_debug() {
-    #[derive(Signal)]
-    enum DebugSignals {
-        UserName(String),
-    }
-
-    let signal = DebugSignals::UserName("test".to_string());
-    let debug_str = format!("{:?}", signal);
-    assert_eq!(debug_str, r#"UserName("test")"#);
-}
-
-#[test]
-fn map_or_with_option() {
-    #[derive(Element)]
-    #[map_or("NONE")]
-    pub struct SearchTermDisplay(pub Option<String>);
-
-    let with_content = SearchTermDisplay(Some("content".to_string()));
-    let html_with_content = with_content.to_string();
-    assert_eq!(html_with_content, "content");
-
-    let without_content = SearchTermDisplay(None);
-    let html_without_content = without_content.to_string();
-    assert_eq!(html_without_content, "NONE");
-}
-
-#[test]
-fn merge_signals() {
-    #[derive(Signal)]
-    enum MergeSignals {
-        UserName(String),
-        #[signal(name = "pageNum")]
-        PageNumber(i32),
-    }
-
-    let signals = vec![
-        MergeSignals::UserName("john".to_string()),
-        MergeSignals::PageNumber(3),
-    ];
-
-    let map = SignalMap::merge(&signals).expect("merge");
-
-    assert_eq!(map.values["userName"], serde_json::json!("john"));
-    assert_eq!(map.values["pageNum"], serde_json::json!(3));
+    let map = SignalMap::from_entries(vec![
+        UserSignals::USER_NAME.entry("john".into()).expect("name"),
+        UserSignals::PAGE_NUMBER.entry(3).expect("page"),
+    ]);
+
+    assert_eq!(map.signal(UserSignals::USER_NAME).expect("read"), "john");
+    assert_eq!(map.signal(UserSignals::PAGE_NUMBER).expect("read"), 3);
 }
