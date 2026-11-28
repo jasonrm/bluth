@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  pkgs,
+  config,
+  ...
+}: {
   config = {
     devShell = {
       contents = with pkgs; [
@@ -14,6 +18,12 @@
           "rust-analyzer"
         ];
       };
+    };
+    programs.taskfile.config.tasks.docs = {
+      desc = "Watch and rebuild the docs site";
+      cmds = [
+        "${config.programs.rust.toolchainOutput}/bin/cargo lambda watch --package bluth_docs {{.CLI_ARGS}}"
+      ];
     };
   };
 }
