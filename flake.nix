@@ -1,12 +1,11 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs.follows = "chips/nixpkgs";
     # various, usually obscure, programs that are missing from nixpkgs
     nixpkgs-staging.url = "github:jasonrm/nixpkgs-staging";
 
     chips = {
       url = "github:jasonrm/nix-chips";
-      inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-staging.follows = "nixpkgs-staging";
     };
 
@@ -16,14 +15,15 @@
     };
   };
 
-  outputs = {
+  outputs = inputs @ {
     chips,
     rust-overlay,
     ...
   }:
-    chips.lib.use {
-      devShellsDir = ./nix/devShells;
-      overlays = [
+    chips.lib.mkFlake {
+      inherit inputs;
+      sources.devShells = ./nix/devShells;
+      nixpkgs.overlays = [
         rust-overlay.overlays.default
       ];
     };

@@ -2,9 +2,7 @@
   "nodes": {
     "chips": {
       "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
+        "nixpkgs": "nixpkgs",
         "nixpkgs-staging": [
           "nixpkgs-staging"
         ],
@@ -42,16 +40,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795371335,
-        "narHash": "sha256-oa2P5WZer1A4wuhatl92JyHHEjrrOdIyuvTuI5LUi9Q=",
+        "lastModified": 1782847189,
+        "narHash": "sha256-twXPFqFsrrY5r28Zh7Homgcp2gUMBgQ6WDS98Q/3xFI=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
+        "rev": "b6018f87da91d19d0ab4cf979885689b469cdd41",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixpkgs-unstable",
+        "ref": "nixos-25.11",
         "repo": "nixpkgs",
         "type": "github"
       }
@@ -96,7 +94,10 @@
     "root": {
       "inputs": {
         "chips": "chips",
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": [
+          "chips",
+          "nixpkgs"
+        ],
         "nixpkgs-staging": "nixpkgs-staging",
         "rust-overlay": "rust-overlay_2"
       }
