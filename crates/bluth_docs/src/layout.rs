@@ -1,19 +1,40 @@
 use crate::assets::Asset;
+use crate::catalog::CatalogUrl;
 use bluth::attr::{async_, charset, class, content, href, id, kind, lang, name, rel, src};
-use bluth::el::{a, body, head, html, link, meta, nav, script, title};
-use bluth::{Document, Html};
+use bluth::el::{body, head, html, link, meta, script, title};
+use bluth::{Document, Element, Html};
 
-pub fn site_nav() -> impl Html {
-    nav(
-        class("mb-8 flex gap-4 text-gray-400"),
-        (
-            a((href("/"), class("underline hover:text-white")), "Home"),
-            a(
-                (href("/catalog"), class("underline hover:text-white")),
-                "Catalog",
-            ),
-        ),
-    )
+#[derive(Element)]
+#[element(a)]
+#[attr(class = "underline hover:text-white")]
+pub struct NavLink<H> {
+    #[attr(href)]
+    pub href: H,
+    #[element]
+    pub label: &'static str,
+}
+
+#[derive(Element)]
+#[element(nav)]
+#[attr(class = "mb-8 flex gap-4 text-gray-400")]
+pub struct SiteNav {
+    #[element]
+    pub home: NavLink<&'static str>,
+    #[element]
+    pub catalog: NavLink<CatalogUrl>,
+}
+
+pub fn site_nav() -> SiteNav {
+    SiteNav {
+        home: NavLink {
+            href: "/",
+            label: "Home",
+        },
+        catalog: NavLink {
+            href: CatalogUrl,
+            label: "Catalog",
+        },
+    }
 }
 
 pub fn document<T: Html>(

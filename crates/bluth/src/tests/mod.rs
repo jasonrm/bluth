@@ -1,4 +1,5 @@
 mod datastar;
+mod element;
 mod html;
 mod url;
 

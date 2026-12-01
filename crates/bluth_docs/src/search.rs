@@ -1,13 +1,12 @@
 use std::time::Duration;
 
 use axum::response::IntoResponse;
-use bluth::attr::{class, kind, placeholder};
+use bluth::attr::Attr;
 use bluth::datastar::{
     Action, On, PatchElements, PatchMode, PatchSignals, SseEvent, SseEvents, Target, bind,
     indicator, signals_of,
 };
-use bluth::el::{button, div, form, h2, input, li, p, section, ul};
-use bluth::{Either, Html, Signal, Signals, define_url, each};
+use bluth::{Element, Signal, SignalMap, Signals, define_url};
 
 define_url!(SearchUrl, "/search");
 
@@ -32,70 +31,99 @@ pub struct SearchSignals {
     pub is_loading: bool,
 }
 
-pub fn search_section() -> impl Html {
-    let initial = SearchSignals::default();
+#[derive(Element)]
+#[element(input)]
+#[attr(
+    type = "text",
+    placeholder = "Search the API…",
+    class = "flex-1 rounded bg-gray-800 px-3 py-2 text-white",
+    bind(SearchSignals::SEARCH_QUERY),
+    indicator(SearchSignals::IS_LOADING),
+    On {
+        debounce: Some(Duration::from_millis(200)),
+        ..On::new("input", Action::Post(SearchUrl))
+    },
+)]
+pub struct SearchInput;
 
-    section(
-        class("mb-8 p-6 bg-gray-900 rounded-lg"),
-        (
-            h2(class("text-xl font-semibold text-white mb-3"), "Search"),
-            p(
-                class("text-gray-400 mb-3"),
-                "Bind a Signal, POST it, patch the results. That is the Datastar loop.",
-            ),
-            form(
-                (
-                    class("flex gap-2"),
-                    signals_of(&initial).expect("serialize initial search signals"),
-                    On {
-                        prevent: true,
-                        ..On::new("submit", Action::Post(SearchUrl))
-                    },
-                ),
-                (
-                    input((
-                        kind("text"),
-                        placeholder("Search the API…"),
-                        class("flex-1 rounded bg-gray-800 px-3 py-2 text-white"),
-                        bind(SearchSignals::SEARCH_QUERY),
-                        indicator(SearchSignals::IS_LOADING),
-                        On {
-                            debounce: Some(Duration::from_millis(200)),
-                            ..On::new("input", Action::Post(SearchUrl))
-                        },
-                    )),
-                    button(
-                        (
-                            kind("submit"),
-                            class("rounded bg-green-700 px-3 py-2 text-white"),
-                        ),
-                        "Search",
-                    ),
-                ),
-            ),
-            div(
-                (SEARCH_RESULTS.id(), class("mt-4 text-gray-200")),
-                Search::results(""),
-            ),
-        ),
-    )
+#[derive(Element)]
+#[element(form)]
+#[attr(
+    class = "flex gap-2",
+    On {
+        prevent: true,
+        ..On::new("submit", Action::Post(SearchUrl))
+    },
+)]
+pub struct SearchForm {
+    #[attr]
+    pub signals: Attr<SignalMap>,
+    #[element]
+    pub input: SearchInput,
+    #[element(button)]
+    #[attr(type = "submit", class = "rounded bg-green-700 px-3 py-2 text-white")]
+    pub submit: &'static str,
+}
+
+#[derive(Element)]
+#[element(li)]
+pub struct SearchHit(#[element] pub &'static str);
+
+#[derive(Element)]
+pub enum SearchResults {
+    Empty(#[element] &'static str),
+    #[element(ul)]
+    #[attr(class = "list-disc pl-5")]
+    Matches(#[element] Vec<SearchHit>),
+}
+
+#[derive(Element)]
+#[element(section)]
+#[attr(class = "mb-8 p-6 bg-gray-900 rounded-lg")]
+pub struct SearchSection {
+    #[element(h2)]
+    #[attr(class = "text-xl font-semibold text-white mb-3")]
+    pub heading: &'static str,
+    #[element(p)]
+    #[attr(class = "text-gray-400 mb-3")]
+    pub description: &'static str,
+    #[element]
+    pub form: SearchForm,
+    #[element(div)]
+    #[attr(SEARCH_RESULTS.id(), class = "mt-4 text-gray-200")]
+    pub results: SearchResults,
+}
+
+pub fn search_section() -> SearchSection {
+    let initial = SearchSignals::default();
+    SearchSection {
+        heading: "Search",
+        description: "Bind a Signal, POST it, patch the results. That is the Datastar loop.",
+        form: SearchForm {
+            signals: signals_of(&initial).expect("serialize initial search signals"),
+            input: SearchInput,
+            submit: "Search",
+        },
+        results: Search::results(""),
+    }
 }
 
 pub struct Search;
 
 impl Search {
-    fn results(query: &str) -> impl Html + use<> {
+    fn results(query: &str) -> SearchResults {
         let needle = query.trim().to_lowercase();
-        let hits: Vec<&'static str> = ITEMS
+        let hits: Vec<SearchHit> = ITEMS
             .iter()
             .copied()
             .filter(|item| needle.is_empty() || item.to_lowercase().contains(&needle))
+            .map(SearchHit)
             .collect();
 
         if hits.is_empty() {
-            Either::Left("No matches")
+            SearchResults::Empty("No matches")
         } else {
-            Either::Right(ul(class("list-disc pl-5"), each(hits, |hit| li((), *hit))))
+            SearchResults::Matches(hits)
         }
     }
 

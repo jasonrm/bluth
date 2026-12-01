@@ -1,3 +1,7 @@
+extern crate self as bluth;
+
+#[doc = include_str!("element.md")]
+pub use bluth_macros::Element;
 pub use bluth_macros::Signals;
 
 pub mod attr;
@@ -10,6 +14,7 @@ pub mod signal;
 #[cfg(feature = "axum")]
 pub mod request;
 
+pub use attr::{ClassTokens, Classes, classes};
 pub use datastar as ds;
 pub use el::{Document, El, VoidEl};
 pub use error::Error;
@@ -18,6 +23,40 @@ pub use signal::{SignalEntry, SignalKey, SignalMap, SignalRef, Signals};
 
 #[cfg(feature = "axum")]
 pub use request::Signal;
+
+#[doc(hidden)]
+pub mod __private {
+    use std::fmt;
+
+    use crate::attr::{ClassTokens, ClassWriter};
+    use crate::html::{Attrs, Html};
+
+    pub struct InlineHtml<F>(pub F);
+
+    impl<F: Fn(&mut fmt::Formatter<'_>) -> fmt::Result> Html for InlineHtml<F> {
+        fn write_html(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            (self.0)(f)
+        }
+    }
+
+    pub struct InlineAttrs<F>(pub F);
+
+    impl<F: Fn(&mut fmt::Formatter<'_>) -> fmt::Result> Attrs for InlineAttrs<F> {
+        fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            (self.0)(f)
+        }
+    }
+
+    pub struct InlineClassTokens<F>(pub F);
+
+    impl<F: Fn(&mut ClassWriter<'_, '_>) -> fmt::Result> ClassTokens for InlineClassTokens<F> {
+        fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
+            (self.0)(w)
+        }
+    }
+
+    pub const fn assert_unit(_: &()) {}
+}
 
 #[doc(hidden)]
 pub fn encode_path_segment(segment: &str) -> std::borrow::Cow<'_, str> {

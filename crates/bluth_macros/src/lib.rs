@@ -1,3 +1,5 @@
+mod element;
+
 use heck::{ToLowerCamelCase, ToShoutySnakeCase};
 use proc_macro::TokenStream;
 use proc_macro_crate::{FoundCrate, crate_name};
@@ -6,12 +8,21 @@ use syn::{Data, DeriveInput, Fields, Ident, Type, Visibility, parse_macro_input}
 
 fn bluth_crate() -> proc_macro2::TokenStream {
     match crate_name("bluth") {
-        Ok(FoundCrate::Itself) => quote!(crate),
+        Ok(FoundCrate::Itself) => quote!(::bluth),
         Ok(FoundCrate::Name(name)) => {
             let ident = Ident::new(&name, proc_macro2::Span::call_site());
             quote!(::#ident)
         }
         Err(_) => quote!(::bluth),
+    }
+}
+
+#[proc_macro_derive(Element, attributes(element, attr, data))]
+pub fn derive_element(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    match element::derive_element_impl(&input, &bluth_crate()) {
+        Ok(tokens) => tokens.into(),
+        Err(err) => err.to_compile_error().into(),
     }
 }
 

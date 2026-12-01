@@ -3,8 +3,8 @@ use crate::layout::{document, site_nav};
 use axum::response::IntoResponse;
 use bluth::attr::{class, data, disabled, id, kind};
 use bluth::datastar::{Action, OnInterval, PatchElements, PatchMode, Target, on_interval};
-use bluth::el::{article, code, div, h1, h2, input, label, li, main, p, pre, span, ul};
-use bluth::{Either, Html, MapOr, Raw, define_url, each, formatted};
+use bluth::el::{div, h1, input, label, li, main, p, span, ul};
+use bluth::{Either, Element, Html, MapOr, Raw, define_url, each, formatted};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 define_url!(CatalogUrl, "/catalog");
@@ -13,18 +13,39 @@ define_url!(ItemUrl, "/catalog/item", item_id: u32);
 
 const CATALOG_TICK: Target = Target("catalog-tick");
 
-fn catalog_row<T: Html>(title: &'static str, live: T, source: &'static str) -> impl Html {
-    article(
-        class("mb-8 p-6 bg-gray-900 rounded-lg"),
-        (
-            h2(class("text-xl font-semibold text-white mb-3"), title),
-            div(class("mb-3 text-gray-200"), live),
-            pre(
-                class("bg-gray-950 rounded p-3 overflow-x-auto"),
-                code(class("text-sm text-green-400"), source),
-            ),
-        ),
-    )
+#[derive(Element)]
+#[element(pre)]
+pub struct CodeBlock {
+    #[attr(class)]
+    pub class: &'static str,
+    #[element(code)]
+    #[attr(class = "text-sm text-green-400")]
+    pub source: &'static str,
+}
+
+#[derive(Element)]
+#[element(article)]
+#[attr(class = "mb-8 p-6 bg-gray-900 rounded-lg")]
+pub struct CatalogRow<T> {
+    #[element(h2)]
+    #[attr(class = "text-xl font-semibold text-white mb-3")]
+    pub title: &'static str,
+    #[element(div)]
+    #[attr(class = "mb-3 text-gray-200")]
+    pub live: T,
+    #[element]
+    pub source: CodeBlock,
+}
+
+fn catalog_row<T: Html>(title: &'static str, live: T, source: &'static str) -> CatalogRow<T> {
+    CatalogRow {
+        title,
+        live,
+        source: CodeBlock {
+            class: "bg-gray-950 rounded p-3 overflow-x-auto",
+            source,
+        },
+    }
 }
 
 fn catalog_page() -> impl Html {

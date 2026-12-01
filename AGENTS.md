@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Bluth is typed HTML, not a template engine. Markup is plain Rust values (`El`, `VoidEl`, `el::*`, `attr::*`) implementing `Html`, automatically escaped and rendered directly to `fmt::Formatter`. There are no template files, no JSX/HTML proc-macro DSL, and no runtime fill-in of a string against a context map.
+Bluth is typed HTML, not a template engine. Markup is plain Rust struct and enum components (`#[derive(Element)]`) built on typed `Html`/`Attrs` values (`El`, `VoidEl`, `el::*`, `attr::*`), automatically escaped and rendered directly to `fmt::Formatter`. There are no template files, no JSX/HTML proc-macro DSL, and no string-interpolation DSL or runtime fill-in against a context map.
 
 That is the opposite of Tera, Handlebars, Askama, and similar crates, where a separate document is written in another syntax and later interpolated. Do not add those. Do not call this crate a template engine.
 
-Typed `Html`/`Attrs` values and `#[derive(Signals)]` are the product. Public fields are the composition API: values are struct literals or plain constructor functions (`div(attrs, children)`), not fluent builders and not bags of setters. Adding getters to hide those fields is worse than leaving them public.
+Struct/enum components (`#[derive(Element)]`), typed `Html`/`Attrs` values, and `#[derive(Signals)]` are the product. Public fields are the composition API: components are ordinary structs/enums with explicit field roles (`#[element]`, `#[element(tag)]`, `#[attr]`, `#[attr(name)]`, `#[data]`), while `el::*`/`attr::*` remain the building blocks and escape hatch — never fluent builders or bags of setters. Adding getters to hide those fields is worse than leaving them public.
 
-Keep new APIs in that shape: compose elements as values, return typed Datastar/SSE patches (`PatchElements`, `PatchSignals`, `SseEvents`, `SseStream`) and typed signals (`SignalKey`, `Signals`, `Signal<T>`).
+Keep new APIs in that shape: compose components as values with compile-time HTML5/void/bool/class/Datastar contracts, return typed Datastar/SSE patches (`PatchElements`, `PatchSignals`, `SseEvents`, `SseStream`) and typed signals (`SignalKey`, `Signals`, `Signal<T>`).
 
 ## Construction
 
@@ -49,7 +49,7 @@ OnInterval {
 
 Store Datastar defaults as values, not `Option` flags that mean "use the default": `mode` is `PatchMode` (default `Outer`), `view_transition` / `only_if_missing` / `leading` / `prevent` are `bool` (default `false`). `selector`, `namespace`, `debounce`, and `throttle` stay `Option` because absence is real. `Display` omits default/absent fields from the wire format.
 
-`Document::new(html)` fills `<!doctype html>`. A struct literal can still set a different doctype. HTML elements are plain `el::*` / `attr::*` values emitting HTML5 void tags (`<input ...>`).
+`Document::new(html)` fills `<!doctype html>`. A struct literal can still set a different doctype. Prefer `#[derive(Element)]` structs/enums for components (enforcing HTML5 tags, void elements, boolean `bool` attrs, merged `class` tokens, typed `bluth::datastar::*` attrs, and explicit field roles) and `el::*` / `attr::*` for low-level building blocks or escape hatches.
 
 Axum extractors stay destructurable tuple structs (`Signal(SearchSignals { search_query, .. })`). That public field is the point.
 
