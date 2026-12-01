@@ -201,4 +201,28 @@ mod tests {
         assert!(sse.contains("data: mode inner\n"));
         assert!(sse.contains("data: elements tick "));
     }
+
+    #[test]
+    fn catalog_page_matches_exact_html() {
+        let expected = concat!(
+            r#"<main class="max-w-3xl mx-auto px-6 py-12">"#,
+            r#"<nav class="mb-8 flex gap-4 text-gray-400">"#,
+            r#"<a href="/" class="underline hover:text-white">Home</a>"#,
+            r#"<a href="/catalog" class="underline hover:text-white">Catalog</a>"#,
+            r#"</nav>"#,
+            r#"<h1 class="text-4xl font-bold text-white mb-2">Catalog</h1>"#,
+            r#"<p class="text-gray-400 mb-8">Each row is a real Html value. No template files, no macro DSL, auto-escaped by default.</p>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">Auto-escaping &amp; Raw</h2><div class="mb-3 text-gray-200"><div id="user-42" data-config="{ok: true}">&lt;script&gt;escaped&lt;/script&gt;</div><!-- trusted comment --></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">div((id(format!("user-{}", 42)), data("config", "{ok: true}")), "&lt;script&gt;escaped&lt;/script&gt;")</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">formatted</h2><div class="mb-3 text-gray-200"><span>1.25 @ 2.5</span></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">span((), formatted(move |f| write!(f, "{} @ {:.1}", point.0, point.1)))</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">MapOr</h2><div class="mb-3 text-gray-200"><span>anonymous</span></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">MapOr { value: None::&lt;&amp;str&gt;, fallback: "anonymous" }</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">each</h2><div class="mb-3 text-gray-200"><ul class="list-disc pl-5"><li>Html</li><li>Signals</li><li>OnInterval</li></ul></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">ul(class("list-disc pl-5"), each(names, |name| li((), *name)))</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">HTML5 void &amp; bool attrs</h2><div class="mb-3 text-gray-200"><label class="flex gap-2 items-center"><input type="checkbox" disabled>disabled</label></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">input((kind("checkbox"), disabled(true)))</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">Either branches</h2><div class="mb-3 text-gray-200"><span class="text-amber-400">careful</span></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">Either::Left(span(class("text-amber-400"), "careful"))</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">Tuple fragments</h2><div class="mb-3 text-gray-200">hello world</div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">("hello ", "world")</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">OnInterval &amp; Target</h2><div class="mb-3 text-gray-200"><span id="catalog-tick" data-on-interval__duration.2s.leading="@get('/catalog/tick')">…</span></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">on_interval(OnInterval { duration: Duration::from_secs(2), leading: true, view_transition: false }, Action::Get(CatalogTickUrl))</code></pre></article>"#,
+            r#"<article class="mb-8 p-6 bg-gray-900 rounded-lg"><h2 class="text-xl font-semibold text-white mb-3">define_url!</h2><div class="mb-3 text-gray-200"><p>/catalog/item/{item_id} → /catalog/item/7 (id 7)</p></div><pre class="bg-gray-950 rounded p-3 overflow-x-auto"><code class="text-sm text-green-400">define_url!(ItemUrl, "/catalog/item", item_id: u32); Action::Get(url)</code></pre></article>"#,
+            r#"</main>"#,
+        );
+        assert_eq!(Rendered(catalog_page()).to_string(), expected);
+    }
 }

@@ -48,16 +48,12 @@ pub struct SearchInput;
 
 #[derive(Element)]
 #[element(form)]
-#[attr(
-    class = "flex gap-2",
-    On {
-        prevent: true,
-        ..On::new("submit", Action::Post(SearchUrl))
-    },
-)]
+#[attr(class = "flex gap-2")]
 pub struct SearchForm {
     #[attr]
     pub signals: Attr<SignalMap>,
+    #[attr]
+    pub on_submit: On<Action<SearchUrl>>,
     #[element]
     pub input: SearchInput,
     #[element(button)]
@@ -101,6 +97,10 @@ pub fn search_section() -> SearchSection {
         description: "Bind a Signal, POST it, patch the results. That is the Datastar loop.",
         form: SearchForm {
             signals: signals_of(&initial).expect("serialize initial search signals"),
+            on_submit: On {
+                prevent: true,
+                ..On::new("submit", Action::Post(SearchUrl))
+            },
             input: SearchInput,
             submit: "Search",
         },

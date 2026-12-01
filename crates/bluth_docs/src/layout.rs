@@ -6,10 +6,11 @@ use bluth::{Document, Element, Html};
 
 #[derive(Element)]
 #[element(a)]
-#[attr(class = "underline hover:text-white")]
 pub struct NavLink<H> {
     #[attr(href)]
     pub href: H,
+    #[attr(class)]
+    pub class: &'static str,
     #[element]
     pub label: &'static str,
 }
@@ -28,10 +29,12 @@ pub fn site_nav() -> SiteNav {
     SiteNav {
         home: NavLink {
             href: "/",
+            class: "underline hover:text-white",
             label: "Home",
         },
         catalog: NavLink {
             href: CatalogUrl,
+            class: "underline hover:text-white",
             label: "Catalog",
         },
     }
