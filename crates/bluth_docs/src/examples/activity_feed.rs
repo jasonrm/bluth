@@ -1,7 +1,7 @@
 use axum::response::IntoResponse;
 use bluth::datastar::{
-    Event, On, OnIntersect, PatchElements, PatchMode, SseEvent, SseEvents, Target, attr as ds_attr,
-    bind, indicator, show,
+    Event, On, OnIntersect, PatchElements, PatchMode, PatchSignals, SseEvent, SseEvents, Target,
+    attr as ds_attr, bind, indicator, show,
 };
 use bluth::{Element, RawExpr, Route, RouteParams, Signals, View};
 
@@ -87,7 +87,7 @@ pub struct ActivityLoader {
         type = "button",
         class = "h-8 rounded bg-gray-800 hover:bg-gray-700 px-3 text-xs text-white",
         indicator(FeedSignals::FEED_LOADING),
-        ds_attr("aria-disabled", FeedSignals::FEED_LOADING),
+        ds_attr("aria-disabled", RawExpr("String($feedLoading)")),
         On::new(Event::Click, ActivityBatchUrl::new(*next_page))
     )]
     pub load_more: String,
@@ -238,7 +238,8 @@ impl ActivityFeed {
             mode: PatchMode::Replace,
             ..PatchElements::at(FEED_FOOTER, footer)
         };
-        SseEvents((append, replace_footer))
+        let clear_loading = PatchSignals::new((FeedSignals::FEED_LOADING, false));
+        SseEvents((append, replace_footer, clear_loading))
     }
 
     pub async fn get(view: View<AppLayout>) -> impl IntoResponse {
@@ -262,7 +263,7 @@ mod tests {
         let html = ActivityFeed::page().to_string();
         assert!(html.contains("data-on-intersect__once__threshold.50="));
         assert!(html.contains(r#"@get('/examples/activity-feed/batch/1')"#));
-        assert!(html.contains(r#"data-attr:aria-disabled="$feedLoading""#));
+        assert!(html.contains(r#"data-attr:aria-disabled="String($feedLoading)""#));
         assert!(html.contains("#001"));
         assert!(html.contains("#005"));
     }

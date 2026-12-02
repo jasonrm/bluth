@@ -284,9 +284,10 @@ fn extract_signal_refs(expr: &str) -> Vec<String> {
 struct BackendCall {
     method: &'static str,
     path: String,
+    indicator: Option<String>,
 }
 
-fn extract_backend_calls(expr: &str) -> Vec<BackendCall> {
+fn extract_backend_calls(expr: &str, indicator: Option<&str>) -> Vec<BackendCall> {
     const VERBS: [(&str, &str); 5] = [
         ("@get('", "GET"),
         ("@post('", "POST"),
@@ -301,7 +302,11 @@ fn extract_backend_calls(expr: &str) -> Vec<BackendCall> {
             let after = &rest[pos + prefix.len()..];
             if let Some(end) = after.find('\'') {
                 let path = after[..end].to_owned();
-                calls.push(BackendCall { method, path });
+                calls.push(BackendCall {
+                    method,
+                    path,
+                    indicator: indicator.map(str::to_owned),
+                });
                 rest = &after[end + 1..];
             } else {
                 break;
@@ -326,8 +331,16 @@ fn analyze_and_lint_html(label: &str, html: &str, extra_declared: &BTreeSet<Stri
     let mut calls = BTreeSet::new();
 
     for el in &elements {
-        let mut has_indicator = false;
+        let mut indicator_sig: Option<String> = None;
         let mut has_backend_action = false;
+
+        for (name, value) in &el.attrs {
+            if name == "data-indicator" {
+                indicator_sig = value.clone();
+            } else if let Some(rest) = name.strip_prefix("data-indicator:") {
+                indicator_sig = Some(kebab_to_camel(strip_modifiers(rest)));
+            }
+        }
 
         for (name, value) in &el.attrs {
             if name == "id"
@@ -371,12 +384,10 @@ fn analyze_and_lint_html(label: &str, html: &str, extra_declared: &BTreeSet<Stri
             } else if let Some(rest) = name.strip_prefix("data-bind:") {
                 declared_signals.insert(kebab_to_camel(strip_modifiers(rest)));
             } else if name == "data-indicator" {
-                has_indicator = true;
                 if let Some(sig) = value {
                     declared_signals.insert(sig.clone());
                 }
             } else if let Some(rest) = name.strip_prefix("data-indicator:") {
-                has_indicator = true;
                 declared_signals.insert(kebab_to_camel(strip_modifiers(rest)));
             } else if name == "data-ref" {
                 if let Some(sig) = value {
@@ -389,7 +400,7 @@ fn analyze_and_lint_html(label: &str, html: &str, extra_declared: &BTreeSet<Stri
             if is_action_attr(name)
                 && let Some(expr) = value
             {
-                let found = extract_backend_calls(expr);
+                let found = extract_backend_calls(expr, indicator_sig.as_deref());
                 if !found.is_empty() {
                     has_backend_action = true;
                     calls.extend(found);
@@ -398,7 +409,7 @@ fn analyze_and_lint_html(label: &str, html: &str, extra_declared: &BTreeSet<Stri
         }
 
         // 2. Datastar `data-indicator` checks `evt.detail.el === el` strictly.
-        if has_indicator {
+        if indicator_sig.is_some() {
             assert!(
                 has_backend_action,
                 "[{label}] <{}> has `data-indicator` without a backend action (@get/@post/@put/@patch/@delete) on the same element; Datastar's indicator plugin requires strict element equality (`evt.detail.el === el`)",
@@ -524,6 +535,43 @@ async fn invoke_datastar_action(
     })
 }
 
+fn assert_indicator_cleared_on_destructive_patch(
+    context: &str,
+    call: &BackendCall,
+    transcript: &SseTranscript,
+    declared_signals: &BTreeSet<String>,
+) {
+    let Some(ref indicator_sig) = call.indicator else {
+        return;
+    };
+    let destructive = transcript.patches().iter().any(|patch| {
+        matches!(
+            patch.mode,
+            bluth::datastar::PatchMode::Remove
+                | bluth::datastar::PatchMode::Replace
+                | bluth::datastar::PatchMode::Outer
+        )
+    });
+    if !destructive {
+        return;
+    }
+
+    let cleared_in_patch_signals = transcript.signal_patches().iter().any(|sp| {
+        sp.signals.values.get(indicator_sig.as_str()) == Some(&serde_json::Value::Bool(false))
+    });
+    let cleared_in_elements = transcript.patches().iter().any(|patch| {
+        let morphed = analyze_and_lint_html(context, &patch.elements, declared_signals);
+        morphed.signals_json.get(indicator_sig.as_str()) == Some(&serde_json::Value::Bool(false))
+    });
+
+    assert!(
+        cleared_in_patch_signals || cleared_in_elements,
+        "[{context}] {} {} uses `data-indicator=\"{indicator_sig}\"` and returns a Remove/Replace/Outer patch without resetting `${indicator_sig}` to `false`; removing the initiating element prevents Datastar from clearing the indicator",
+        call.method,
+        call.path
+    );
+}
+
 #[tokio::test]
 async fn all_pages_pass_html5_datastar_lint_and_router_round_trips() {
     // Long-running delayed AsyncSse endpoints are covered by dedicated zero-delay unit tests
@@ -548,6 +596,12 @@ async fn all_pages_pass_html5_datastar_lint_and_router_round_trips() {
                 continue;
             }
             let transcript = invoke_datastar_action(call, &analysis.signals_json).await;
+            assert_indicator_cleared_on_destructive_patch(
+                page,
+                call,
+                &transcript,
+                &analysis.declared_signals,
+            );
             checked_actions.insert((call.method, call.path.clone()), true);
 
             for patch in transcript.patches() {
@@ -577,6 +631,12 @@ async fn all_pages_pass_html5_datastar_lint_and_router_round_trips() {
                         let mut merged_signals = analysis.signals_json.clone();
                         merged_signals.extend(morphed.signals_json.clone());
                         let sub_transcript = invoke_datastar_action(sub_call, &merged_signals).await;
+                        assert_indicator_cleared_on_destructive_patch(
+                            &format!("{page} -> {} {}", call.method, call.path),
+                            sub_call,
+                            &sub_transcript,
+                            &morphed.declared_signals,
+                        );
                         checked_actions.insert((sub_call.method, sub_call.path.clone()), true);
                         for sub_patch in sub_transcript.patches() {
                             if let Some(selector) = &sub_patch.selector

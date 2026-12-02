@@ -215,6 +215,14 @@ test("feature flag console selects, computes count, and bulk-patches without lay
   await expect(enableBtn).toBeEnabled();
   await expect(disableBtn).toBeEnabled();
 
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByText("0 selected")).toBeVisible();
+  await expect(enableBtn).toBeDisabled();
+
+  await page.getByRole("button", { name: "Invert" }).click();
+  await expect(page.getByText("4 selected")).toBeVisible();
+  await expect(enableBtn).toBeEnabled();
+
   await enableBtn.click();
   await expect(page.getByText("Enabled 4 flag(s).")).toBeVisible();
   await expect(page.getByText("0 selected")).toBeVisible();
@@ -237,26 +245,38 @@ test("editable rack inventory edits, cancels with Escape, deletes, and restores 
   await page.goto("/examples/inventory-table");
   await guard.resetCls();
 
-  // Edit row 1 -> sibling row locked -> Escape cancels
+  // Edit row 1 -> sibling row locked -> Escape cancels even without focusing an input
   await page.locator("#ex-rack-row-1").getByRole("button", { name: "Edit" }).click();
-  const hostInput = page.locator("#ex-rack-row-1 input").first();
-  await expect(hostInput).toBeVisible();
+  await expect(page.locator("#ex-rack-row-1 input").first()).toBeVisible();
   await expect(page.locator("#ex-rack-row-2").getByRole("button", { name: "Edit" })).toBeDisabled();
-  await hostInput.focus();
   await page.keyboard.press("Escape");
   await expect(page.locator("#ex-rack-row-1 input")).toHaveCount(0);
   await expect(page.locator("#ex-rack-row-2").getByRole("button", { name: "Edit" })).toBeEnabled();
 
-  // Edit row 2 and save
+  // Edit row 2 and save via Save button
   await page.locator("#ex-rack-row-2").getByRole("button", { name: "Edit" }).click();
   await page.locator("#ex-rack-row-2 input").nth(0).fill("api-iad-09");
   await page.locator("#ex-rack-row-2 input").nth(1).fill("Edge Router");
   await page.locator("#ex-rack-row-2").getByRole("button", { name: "Save" }).click();
   await expect(page.locator("#ex-rack-row-2")).toContainText("api-iad-09");
   await expect(page.locator("#ex-rack-row-2")).toContainText("Edge Router");
+
+  // Re-editing row 2 keeps saved values; Save via Enter works; Cancel restores saved values
+  await page.locator("#ex-rack-row-2").getByRole("button", { name: "Edit" }).click();
+  await expect(page.locator("#ex-rack-row-2 input").nth(0)).toHaveValue("api-iad-09");
+  await expect(page.locator("#ex-rack-row-2 input").nth(1)).toHaveValue("Edge Router");
+  await page.locator("#ex-rack-row-2 input").nth(0).fill("api-iad-10");
+  await page.locator("#ex-rack-row-2 input").nth(0).press("Enter");
+  await expect(page.locator("#ex-rack-row-2")).toContainText("api-iad-10");
+
+  await page.locator("#ex-rack-row-2").getByRole("button", { name: "Edit" }).click();
+  await page.locator("#ex-rack-row-2 input").nth(0).fill("discarded-host");
+  await page.locator("#ex-rack-row-2").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("#ex-rack-row-2")).toContainText("api-iad-10");
+  await expect(page.locator("#ex-rack-row-2")).not.toContainText("discarded-host");
   await guard.assertZeroCls("rack row edit, cancel, and save");
 
-  // Delete row 3 and restore all (table container min-height keeps page below steady)
+  // Delete row 3 -> remaining rows stay enabled (busy cleared!), delete row 4, then restore all
   const docY = async () =>
     page.evaluate(() => {
       const pre = document.querySelector("pre");
@@ -265,9 +285,14 @@ test("editable rack inventory edits, cancels with Escape, deletes, and restores 
   const snippetBefore = await docY();
   await page.locator("#ex-rack-row-3").getByRole("button", { name: "Remove" }).click();
   await expect(page.locator("#ex-rack-row-3")).toHaveCount(0);
+  await expect(page.locator("#ex-rack-row-4").getByRole("button", { name: "Edit" })).toBeEnabled();
+  await expect(page.locator("#ex-rack-row-4").getByRole("button", { name: "Remove" })).toBeEnabled();
+  await page.locator("#ex-rack-row-4").getByRole("button", { name: "Remove" }).click();
+  await expect(page.locator("#ex-rack-row-4")).toHaveCount(0);
   expect(await docY()).toBe(snippetBefore);
   await page.getByRole("button", { name: "Restore All Rows" }).click();
   await expect(page.locator("#ex-rack-row-3")).toBeVisible();
+  await expect(page.locator("#ex-rack-row-4")).toBeVisible();
   expect(await docY()).toBe(snippetBefore);
 
   guard.assertClean();
@@ -318,10 +343,15 @@ test("deployment activity feed loads via click and intersection without layout s
 
   await expect(page.locator("#ex-feed-list li")).toHaveCount(5);
 
-  // Toggle auto-load off and click Load Batch
+  // Toggle auto-load off and click Load Batch -> loading indicator clears cleanly
   await page.getByLabel("Auto-load sentinel via data-on-intersect").uncheck();
   await page.getByRole("button", { name: /Load Batch 2/ }).click();
   await expect(page.locator("#ex-feed-list li")).toHaveCount(10);
+  await expect(page.getByText("Fetching batch…")).toBeHidden();
+  await expect(page.getByRole("button", { name: /Load Batch 3/ })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
 
   // Re-enable auto-load and scroll to trigger data-on-intersect
   await page.getByLabel("Auto-load sentinel via data-on-intersect").check();

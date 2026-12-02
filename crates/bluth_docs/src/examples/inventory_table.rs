@@ -13,16 +13,24 @@ use super::ExamplePage;
 #[route(GET "/examples/inventory-table")]
 pub struct InventoryTablePageUrl;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
 #[route(GET "/examples/inventory-table/rows/{row_id}/edit")]
 pub struct RackRowEditUrl {
     pub row_id: u32,
+    #[query]
+    pub hostname: Option<String>,
+    #[query]
+    pub role: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
 #[route(GET "/examples/inventory-table/rows/{row_id}/cancel")]
 pub struct RackRowCancelUrl {
     pub row_id: u32,
+    #[query]
+    pub hostname: Option<String>,
+    #[query]
+    pub role: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
@@ -97,13 +105,15 @@ pub struct RackDisplayRow {
 pub struct RackRowActions {
     #[data]
     pub row_id: u32,
+    #[data]
+    pub edit_url: RackRowEditUrl,
     #[el(
         button,
         type = "button",
         class = "w-16 h-8 rounded bg-gray-800 hover:bg-gray-700 disabled:opacity-40 text-xs text-white",
         indicator(RackSignals::RACK_BUSY),
         ds_attr("disabled", RawExpr("$rackBusy || $rackEditing !== 0")),
-        On::new(Event::Click, RackRowEditUrl::new(*row_id))
+        On::new(Event::Click, edit_url.clone())
     )]
     #[default("Edit")]
     pub edit: &'static str,
@@ -124,17 +134,26 @@ pub struct RackRowActions {
     tr,
     RACK_ROW.at(*row_id),
     class = "h-12 border-t border-gray-800 bg-gray-800/50",
+    On {
+        window: true,
+        ..On::new(
+            Event::Keydown,
+            RawExpr(format!("evt.key === 'Escape' && @get('{cancel_url}')"))
+        )
+    },
     On::new(
         Event::Keydown,
         RawExpr(format!(
-            "evt.key === 'Escape' && @get('{}')",
-            RackRowCancelUrl::new(*row_id)
+            "evt.key === 'Enter' && evt.target.tagName === 'INPUT' && @put('{}')",
+            RackRowSaveUrl::new(*row_id)
         ))
     )
 )]
 pub struct RackEditRow {
     #[data]
     pub row_id: u32,
+    #[data]
+    pub cancel_url: RackRowCancelUrl,
     #[el(td, class = "py-1.5 pr-3")]
     #[el(
         input,
@@ -159,6 +178,8 @@ pub struct RackEditRow {
 pub struct RackEditActions {
     #[data]
     pub row_id: u32,
+    #[data]
+    pub cancel_url: RackRowCancelUrl,
     #[el(
         button,
         type = "button",
@@ -172,8 +193,9 @@ pub struct RackEditActions {
     #[el(
         button,
         type = "button",
-        class = "w-16 h-8 rounded bg-gray-700 hover:bg-gray-600 text-xs text-white",
-        On::new(Event::Click, RackRowCancelUrl::new(*row_id))
+        class = "w-16 h-8 rounded bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-xs text-white",
+        ds_attr("disabled", RackSignals::RACK_BUSY),
+        On::new(Event::Click, cancel_url.clone())
     )]
     #[default("Cancel")]
     pub cancel: &'static str,
@@ -273,11 +295,16 @@ impl InventoryTable {
     }
 
     pub fn display_row(node: RackNode) -> RackRow {
+        let edit_url = RackRowEditUrl {
+            row_id: node.id,
+            hostname: Some(node.hostname.clone()),
+            role: Some(node.role.clone()),
+        };
         RackRow::Display(RackDisplayRow {
             row_id: node.id,
             hostname: node.hostname,
             role: node.role,
-            actions: RackRowActions::new(node.id),
+            actions: RackRowActions::new(node.id, edit_url),
         })
     }
 
@@ -311,10 +338,31 @@ impl InventoryTable {
         )
     }
 
-    pub fn edit_reply(row_id: u32) -> SseEvents<impl SseEvent + use<>> {
-        let node = Self::default_node(row_id);
-        let row = RackRow::Editing(RackEditRow::new(row_id, RackEditActions::new(row_id)));
-        let patch = PatchElements::at(RACK_ROW.at(row_id), row);
+    pub fn edit_reply(
+        row_id: u32,
+        hostname: Option<String>,
+        role: Option<String>,
+    ) -> SseEvents<impl SseEvent + use<>> {
+        let fallback = Self::default_node(row_id);
+        let node = RackNode {
+            id: row_id,
+            hostname: hostname.unwrap_or(fallback.hostname),
+            role: role.unwrap_or(fallback.role),
+        };
+        let cancel_url = RackRowCancelUrl {
+            row_id,
+            hostname: Some(node.hostname.clone()),
+            role: Some(node.role.clone()),
+        };
+        let row = RackRow::Editing(RackEditRow::new(
+            row_id,
+            cancel_url.clone(),
+            RackEditActions::new(row_id, cancel_url),
+        ));
+        let patch = PatchElements {
+            mode: PatchMode::Replace,
+            ..PatchElements::at(RACK_ROW.at(row_id), row)
+        };
         let signals = PatchSignals::new((
             (RackSignals::RACK_EDITING, row_id),
             (RackSignals::RACK_HOSTNAME, node.hostname),
@@ -343,7 +391,10 @@ impl InventoryTable {
                 role
             },
         };
-        let patch = PatchElements::at(RACK_ROW.at(row_id), Self::display_row(node));
+        let patch = PatchElements {
+            mode: PatchMode::Replace,
+            ..PatchElements::at(RACK_ROW.at(row_id), Self::display_row(node))
+        };
         let signals = PatchSignals::new((
             (RackSignals::RACK_EDITING, 0_u32),
             (RackSignals::RACK_BUSY, false),
@@ -351,9 +402,21 @@ impl InventoryTable {
         SseEvents((patch, signals))
     }
 
-    pub fn cancel_reply(row_id: u32) -> SseEvents<impl SseEvent + use<>> {
-        let node = Self::default_node(row_id);
-        let patch = PatchElements::at(RACK_ROW.at(row_id), Self::display_row(node));
+    pub fn cancel_reply(
+        row_id: u32,
+        hostname: Option<String>,
+        role: Option<String>,
+    ) -> SseEvents<impl SseEvent + use<>> {
+        let fallback = Self::default_node(row_id);
+        let node = RackNode {
+            id: row_id,
+            hostname: hostname.unwrap_or(fallback.hostname),
+            role: role.unwrap_or(fallback.role),
+        };
+        let patch = PatchElements {
+            mode: PatchMode::Replace,
+            ..PatchElements::at(RACK_ROW.at(row_id), Self::display_row(node))
+        };
         let signals = PatchSignals::new((
             (RackSignals::RACK_EDITING, 0_u32),
             (RackSignals::RACK_BUSY, false),
@@ -361,11 +424,13 @@ impl InventoryTable {
         SseEvents((patch, signals))
     }
 
-    pub fn delete_reply(row_id: u32) -> RemoveElements<bluth::datastar::TargetKey<u32, RackRow>> {
-        RemoveElements {
+    pub fn delete_reply(row_id: u32) -> SseEvents<impl SseEvent + use<>> {
+        let remove = RemoveElements {
             view_transition: true,
             ..RemoveElements::new(RACK_ROW.at(row_id))
-        }
+        };
+        let clear_busy = PatchSignals::new((RackSignals::RACK_BUSY, false));
+        SseEvents((remove, clear_busy))
     }
 
     pub fn reset_reply() -> SseEvents<impl SseEvent + use<>> {
@@ -385,9 +450,13 @@ impl InventoryTable {
     }
 
     pub async fn edit(
-        RouteParams(RackRowEditUrl { row_id }): RouteParams<RackRowEditUrl>,
+        RouteParams(RackRowEditUrl {
+            row_id,
+            hostname,
+            role,
+        }): RouteParams<RackRowEditUrl>,
     ) -> impl IntoResponse {
-        Self::edit_reply(row_id)
+        Self::edit_reply(row_id, hostname, role)
     }
 
     pub async fn save(
@@ -402,9 +471,13 @@ impl InventoryTable {
     }
 
     pub async fn cancel(
-        RouteParams(RackRowCancelUrl { row_id }): RouteParams<RackRowCancelUrl>,
+        RouteParams(RackRowCancelUrl {
+            row_id,
+            hostname,
+            role,
+        }): RouteParams<RackRowCancelUrl>,
     ) -> impl IntoResponse {
-        Self::cancel_reply(row_id)
+        Self::cancel_reply(row_id, hostname, role)
     }
 
     pub async fn delete(
@@ -427,20 +500,20 @@ mod tests {
     fn inventory_table_renders_keyed_rows_and_delete_routes() {
         let html = InventoryTable::page().to_string();
         assert!(html.contains(r#"id="ex-rack-row-1""#));
-        assert!(html.contains(r#"@get('/examples/inventory-table/rows/1/edit')"#));
+        assert!(html.contains("@get('/examples/inventory-table/rows/1/edit?"));
         assert!(html.contains(r#"@delete('/examples/inventory-table/rows/1')"#));
         assert!(html.contains(r#"data-attr:disabled="$rackBusy || $rackEditing !== 0""#));
     }
 
     #[test]
     fn edit_and_delete_replies_target_keyed_rows() {
-        let edit: SseTranscript = InventoryTable::edit_reply(2)
+        let edit: SseTranscript = InventoryTable::edit_reply(2, None, None)
             .to_string()
             .parse()
             .expect("edit");
         assert_eq!(edit.signal(RackSignals::RACK_EDITING).expect("editing"), 2);
         assert_eq!(edit.patches()[0].selector.as_deref(), Some("#ex-rack-row-2"));
-        assert!(edit.patches()[0].elements.contains("data-on:keydown="));
+        assert!(edit.patches()[0].elements.contains("data-on:keydown__window="));
 
         let removed: SseTranscript = InventoryTable::delete_reply(2)
             .to_string()
@@ -449,5 +522,6 @@ mod tests {
         assert_eq!(removed.patches()[0].selector.as_deref(), Some("#ex-rack-row-2"));
         assert_eq!(removed.patches()[0].mode, PatchMode::Remove);
         assert!(removed.patches()[0].view_transition);
+        assert!(!removed.signal(RackSignals::RACK_BUSY).expect("busy cleared"));
     }
 }
