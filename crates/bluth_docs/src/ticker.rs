@@ -34,48 +34,79 @@ pub struct FlipboardFrame {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DrumSlot {
+    target: char,
+    start: usize,
+    distance: usize,
+}
+
+impl DrumSlot {
+    fn at(seed: u64, slot: usize, target: char) -> Self {
+        let mixed = splitmix64(seed ^ (slot as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let len = Flipboard::GLYPHS.len();
+        match Flipboard::GLYPHS.iter().position(|&b| b as char == target) {
+            Some(target_index) => {
+                let distance = 1 + (mixed as usize) % (len - 1);
+                let start = (target_index + len - distance) % len;
+                Self {
+                    target,
+                    start,
+                    distance,
+                }
+            }
+            None => {
+                let distance = 1 + (mixed as usize) % len;
+                let start = ((mixed >> 32) as usize) % len;
+                Self {
+                    target,
+                    start,
+                    distance,
+                }
+            }
+        }
+    }
+
+    fn flap(&self, step: usize) -> Flap {
+        if step >= self.distance {
+            Flap::Locked(self.target)
+        } else {
+            let index = (self.start + step) % Flipboard::GLYPHS.len();
+            Flap::Flipping(Flipboard::GLYPHS[index] as char)
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Flipboard {
     pub message: &'static str,
     pub seed: u64,
-    pub lead_frames: usize,
-    pub frames_per_letter: usize,
 }
 
 impl Flipboard {
     const GLYPHS: &'static [u8] =
         b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,.-!?";
-    const STRIDES: &'static [usize] = &[
-        5, 7, 13, 17, 19, 23, 25, 29, 31, 35, 37, 41, 43, 47, 49, 53, 55, 59, 61,
-    ];
-    pub const DEFAULT_LEAD_FRAMES: usize = 6;
-    pub const DEFAULT_FRAMES_PER_LETTER: usize = 2;
 
     pub const fn new(message: &'static str, seed: u64) -> Self {
-        Self {
-            message,
-            seed,
-            lead_frames: Self::DEFAULT_LEAD_FRAMES,
-            frames_per_letter: Self::DEFAULT_FRAMES_PER_LETTER,
-        }
+        Self { message, seed }
     }
 
     pub fn frames(self) -> FlipboardFrames {
-        let letters = self.message.chars().filter(|&ch| ch != ' ').count();
-        let total = if letters == 0 {
-            1
-        } else {
-            self.lead_frames + (letters - 1) * self.frames_per_letter.max(1) + 1
-        };
+        let max_distance = self
+            .message
+            .chars()
+            .enumerate()
+            .filter(|&(_, ch)| ch != ' ')
+            .map(|(slot, target)| DrumSlot::at(self.seed, slot, target).distance)
+            .max()
+            .unwrap_or(0);
         FlipboardFrames {
             board: self,
             step: 0,
-            total,
+            total: max_distance + 1,
         }
     }
 
     pub fn frame(&self, step: usize) -> FlipboardFrame {
-        let cadence = self.frames_per_letter.max(1);
-        let mut letter_index = 0usize;
         let flaps = self
             .message
             .chars()
@@ -84,38 +115,11 @@ impl Flipboard {
                 if target == ' ' {
                     Flap::Space(" ")
                 } else {
-                    let settle_step = self.lead_frames + letter_index * cadence;
-                    letter_index += 1;
-                    if step >= settle_step {
-                        Flap::Locked(target)
-                    } else {
-                        Flap::Flipping(self.glyph(slot, target, step))
-                    }
+                    DrumSlot::at(self.seed, slot, target).flap(step)
                 }
             })
             .collect();
         FlipboardFrame { flaps }
-    }
-
-    fn glyph(&self, slot: usize, target: char, step: usize) -> char {
-        let mixed = splitmix64(self.seed ^ (slot as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15));
-        let stride = Self::STRIDES[((mixed >> 32) as usize) % Self::STRIDES.len()];
-        let target_index = Self::GLYPHS.iter().position(|&b| b as char == target);
-        match target_index {
-            Some(skip) => {
-                let count = Self::GLYPHS.len() - 1;
-                let start = (mixed as usize) % count;
-                let pos = (start + step.wrapping_mul(stride)) % count;
-                let index = if pos >= skip { pos + 1 } else { pos };
-                Self::GLYPHS[index] as char
-            }
-            None => {
-                let count = Self::GLYPHS.len();
-                let start = (mixed as usize) % count;
-                let index = (start + step.wrapping_mul(stride)) % count;
-                Self::GLYPHS[index] as char
-            }
-        }
     }
 }
 
@@ -158,7 +162,7 @@ pub struct Ticker;
 
 impl Ticker {
     pub const MESSAGE: &'static str = "Hello World from Bluth";
-    pub const FRAME_INTERVAL: Duration = Duration::from_millis(50);
+    pub const FRAME_INTERVAL: Duration = Duration::from_millis(40);
 
     pub async fn stream() -> impl IntoResponse {
         let seed = SystemTime::now()
@@ -192,23 +196,15 @@ mod tests {
     use bluth::testing::SseTranscript;
 
     #[test]
-    fn flipboard_scrambles_then_locks_letter_by_letter() {
+    fn flipboard_advances_each_slot_around_drum_until_target() {
         let board = Flipboard::new(Ticker::MESSAGE, 42);
         let frames: Vec<FlipboardFrame> = board.frames().collect();
+        let len = Flipboard::GLYPHS.len();
 
-        assert_eq!(frames.len(), 43);
+        assert!(frames.len() >= 2 && frames.len() <= len);
 
         let first = &frames[0];
-        let first_text: String = first
-            .flaps
-            .iter()
-            .map(|flap| match flap {
-                Flap::Locked(ch) | Flap::Flipping(ch) => *ch,
-                Flap::Space(_) => ' ',
-            })
-            .collect();
         assert_eq!(first.flaps.len(), Ticker::MESSAGE.len());
-        assert_ne!(first_text, Ticker::MESSAGE);
         for (flap, target) in first.flaps.iter().zip(Ticker::MESSAGE.chars()) {
             if target == ' ' {
                 assert_eq!(*flap, Flap::Space(" "));
@@ -220,30 +216,65 @@ mod tests {
             }
         }
 
+        // Every flipping slot advances one step forward around the drum per frame,
+        // and once locked, never flips again.
         for pair in frames.windows(2) {
             for (prev, next) in pair[0].flaps.iter().zip(&pair[1].flaps) {
-                if let (Flap::Flipping(a), Flap::Flipping(b)) = (*prev, *next) {
-                    assert_ne!(a, b);
+                match (*prev, *next) {
+                    (Flap::Space(" "), Flap::Space(" ")) => {}
+                    (Flap::Locked(a), Flap::Locked(b)) => assert_eq!(a, b),
+                    (Flap::Flipping(a), Flap::Flipping(b) | Flap::Locked(b)) => {
+                        let a_idx = Flipboard::GLYPHS
+                            .iter()
+                            .position(|&g| g as char == a)
+                            .expect("glyph on drum");
+                        let expected = Flipboard::GLYPHS[(a_idx + 1) % len] as char;
+                        assert_eq!(b, expected);
+                    }
+                    other => panic!("unexpected flap transition: {other:?}"),
                 }
             }
         }
 
-        let locked_counts: Vec<usize> = frames
-            .iter()
-            .map(|frame| {
-                frame
-                    .flaps
-                    .iter()
-                    .filter(|flap| matches!(flap, Flap::Locked(_)))
-                    .count()
-            })
-            .collect();
-        assert_eq!(locked_counts[0], 0);
-        assert_eq!(locked_counts[5], 0);
-        assert_eq!(locked_counts[6], 1);
-        assert_eq!(locked_counts[7], 1);
-        assert_eq!(locked_counts[8], 2);
-        assert_eq!(*locked_counts.last().expect("final frame"), 19);
+        // Each slot resolves on the exact frame equal to its forward drum distance
+        // from its starting glyph to its target glyph, regardless of position.
+        let mut settle_frames = Vec::new();
+        for (slot, target) in Ticker::MESSAGE.chars().enumerate() {
+            if target == ' ' {
+                continue;
+            }
+            let start = match first.flaps[slot] {
+                Flap::Flipping(ch) => ch,
+                other => panic!("expected flipping flap at slot {slot}, got {other:?}"),
+            };
+            let start_idx = Flipboard::GLYPHS
+                .iter()
+                .position(|&g| g as char == start)
+                .expect("start on drum");
+            let target_idx = Flipboard::GLYPHS
+                .iter()
+                .position(|&g| g as char == target)
+                .expect("target on drum");
+            let expected_step = (target_idx + len - start_idx) % len;
+            let actual_step = frames
+                .iter()
+                .position(|frame| frame.flaps[slot] == Flap::Locked(target))
+                .expect("slot settles");
+            assert_eq!(actual_step, expected_step);
+            settle_frames.push(actual_step);
+        }
+
+        // Slots resolve out of order (not strictly left-to-right).
+        assert!(settle_frames.windows(2).any(|pair| pair[1] < pair[0]));
+
+        // Penultimate frame still has at least one flipping flap; final frame is fully settled.
+        let penultimate = &frames[frames.len() - 2];
+        assert!(
+            penultimate
+                .flaps
+                .iter()
+                .any(|flap| matches!(flap, Flap::Flipping(_)))
+        );
 
         let last = frames.last().expect("final frame");
         let last_text: String = last
@@ -279,6 +310,7 @@ mod tests {
     #[tokio::test]
     async fn sse_streams_flipboard_patches_ending_with_message() {
         let board = Flipboard::new(Ticker::MESSAGE, 7);
+        let expected_frames = board.frames().len();
         let response = Ticker::sse(board, Duration::ZERO).into_response();
         let bytes = to_bytes(response.into_body(), usize::MAX)
             .await
@@ -287,7 +319,7 @@ mod tests {
         let transcript: SseTranscript = raw.parse().expect("parse sse");
         let patches = transcript.patches();
 
-        assert_eq!(patches.len(), 43);
+        assert_eq!(patches.len(), expected_frames);
         for patch in &patches {
             assert_eq!(patch.selector.as_deref(), Some("#ticker-text"));
             assert_eq!(patch.mode, PatchMode::Inner);
@@ -297,6 +329,9 @@ mod tests {
 
         let final_patch = patches.last().expect("final patch");
         assert!(!final_patch.elements.contains("text-gray-400"));
-        assert_eq!(final_patch.elements, board.frame(42).to_string());
+        assert_eq!(
+            final_patch.elements,
+            board.frame(expected_frames - 1).to_string()
+        );
     }
 }
