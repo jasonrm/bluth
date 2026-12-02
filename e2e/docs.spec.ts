@@ -120,9 +120,14 @@ test("elements guide renders live components, SVG, routes, and Pretty HTML witho
   guard.assertClean();
 });
 
-test("reference page interactive controls work across all four groups", async ({ page }) => {
+test("reference page renders complete API tables and interactive playgrounds", async ({ page }) => {
   const guard = await attachGuards(page);
   await page.goto("/reference");
+
+  await expect(page.locator("#attributes tbody tr")).toHaveCount(21);
+  await expect(page.locator("#actions")).toContainText("ActionOptions");
+  await expect(page.locator("#sse")).toContainText("BroadcastSse");
+  await expect(page.locator("#core")).toContainText("SseTranscript");
 
   // Signals group: computed, bind, @toggleAll, @setAll, @peek
   await page.getByRole("button", { name: "+1 count" }).click();

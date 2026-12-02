@@ -1,3 +1,4 @@
+pub mod api;
 pub mod dom;
 pub mod events;
 pub mod morphing;
@@ -9,6 +10,7 @@ use bluth::{Element, Endpoint, Route, View};
 
 use crate::layout::{AppLayout, CodeBlock, SiteNav};
 
+use api::ReferenceTables;
 use dom::{DomDemo, DomGroup, ValidateUrl};
 use events::{EventsDemo, EventsGroup, HeartbeatUrl};
 use morphing::{AddCardUrl, DeleteCardUrl, LazyPanelUrl, MorphingDemo, MorphingGroup};
@@ -45,17 +47,29 @@ impl<T> ExampleCard<T> {
 #[derive(Element)]
 #[el(nav, class = "mb-8 flex flex-wrap gap-3 text-sm text-gray-400")]
 pub struct ReferenceJumpNav {
+    #[el(a, href = "#attributes", class = "underline hover:text-white")]
+    #[default("Datastar Attributes")]
+    attributes: &'static str,
+    #[el(a, href = "#actions", class = "underline hover:text-white")]
+    #[default("Actions & Expressions")]
+    actions: &'static str,
+    #[el(a, href = "#sse", class = "underline hover:text-white")]
+    #[default("SSE & Streaming")]
+    sse: &'static str,
+    #[el(a, href = "#core", class = "underline hover:text-white")]
+    #[default("Bluth Core & Testing")]
+    core: &'static str,
     #[el(a, href = "#signals", class = "underline hover:text-white")]
-    #[default("Signals & Actions")]
+    #[default("Live: Signals")]
     signals: &'static str,
     #[el(a, href = "#dom", class = "underline hover:text-white")]
-    #[default("DOM & Validation")]
+    #[default("Live: DOM")]
     dom: &'static str,
     #[el(a, href = "#events", class = "underline hover:text-white")]
-    #[default("Events & Watchers")]
+    #[default("Live: Events")]
     events: &'static str,
     #[el(a, href = "#morphing", class = "underline hover:text-white")]
-    #[default("Morphing & SSE")]
+    #[default("Live: Morphing")]
     morphing: &'static str,
 }
 
@@ -65,14 +79,17 @@ pub struct ReferencePage {
     #[default(SiteNav::new())]
     pub nav: SiteNav,
     #[el(h1, class = "text-4xl font-bold text-white mb-2")]
-    #[default("Datastar v1.0.5 Reference")]
+    #[default("API Reference")]
     pub heading: &'static str,
-    #[el(p, class = "text-gray-400 mb-6")]
-    #[default("Live interactive examples of all 21 core Datastar attributes, frontend & backend actions, and SSE patches — built with typed Bluth structs.")]
+    #[el(p, class = "text-gray-400 mb-6 leading-relaxed")]
+    #[default("Complete reference for Bluth's typed HTML/SVG macros, routes, Axum extractors, testing utilities, and all 21 open-source Datastar attributes, actions, expressions, and SSE streams — followed by live interactive playgrounds.")]
     pub intro: &'static str,
     #[el]
     #[default(ReferenceJumpNav::new())]
     pub jump: ReferenceJumpNav,
+    #[el]
+    #[default(ReferenceTables::build())]
+    pub tables: ReferenceTables,
     #[el]
     #[default(SignalsGroup::new())]
     pub signals: SignalsGroup,
@@ -91,7 +108,7 @@ pub struct Reference;
 
 impl Reference {
     pub async fn get(view: View<AppLayout>) -> impl IntoResponse {
-        view.page("bluth — Datastar reference", ReferencePage::new())
+        view.page("bluth — API Reference", ReferencePage::new())
     }
 
     pub fn router() -> Router {
