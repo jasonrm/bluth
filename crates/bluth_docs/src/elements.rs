@@ -59,7 +59,7 @@ pub struct ReleaseCard {
     #[attr(class)]               // merges onto base classes
     pub tone: &'static str,
     #[el(div, class = "flex items-center justify-between gap-2")]
-    pub header: ReleaseHeader,   // ReleaseHeader::new("v0.5.1") via #[default]
+    pub header: ReleaseHeader,   // ReleaseHeader::new("v0.5.2") via #[default]
     #[el(p, class = "text-xs text-gray-300 font-mono")]
     pub note: &'static str,      // auto-escaped by default
 }"#;
@@ -327,7 +327,7 @@ impl Elements {
         let card = ReleaseCard {
             id: 51,
             tone: "border-green-800 bg-green-950/30",
-            header: ReleaseHeader::new("v0.5.1"),
+            header: ReleaseHeader::new("v0.5.2"),
             note: "Auto-escaped: <script>alert(1)</script>",
         };
         let card_html = Pretty(&card).to_string();
