@@ -87,6 +87,7 @@ pub struct ExamplePager {
 }
 
 #[derive(Element)]
+#[el(div, class = "max-w-4xl mx-auto")]
 pub struct ExamplePage<T> {
     #[el]
     pub nav: SiteNav,
@@ -134,7 +135,7 @@ impl<T> ExamplePage<T> {
             attributes: attributes.iter().copied().map(AttributePill).collect(),
             demo,
             source_section: ExampleSourceSection::new(CodeBlock {
-                class: "bg-gray-900 border border-gray-800 rounded-lg p-4 overflow-x-auto",
+                class: "bg-gray-900 border border-gray-800 rounded-lg p-4 overflow-x-auto text-sm",
                 source,
             }),
             pager: ExamplePager {
@@ -180,6 +181,7 @@ pub struct ExampleCardLink {
 }
 
 #[derive(Element)]
+#[el(div, class = "max-w-6xl mx-auto")]
 pub struct ExamplesIndexPage {
     #[el]
     #[default(SiteNav::new())]
@@ -187,12 +189,12 @@ pub struct ExamplesIndexPage {
     #[el(h1, class = "text-4xl font-bold text-white mb-2")]
     #[default("Datastar Examples")]
     pub heading: &'static str,
-    #[el(p, class = "text-gray-400 mb-6 leading-relaxed")]
+    #[el(p, class = "text-gray-400 mb-6 leading-relaxed max-w-3xl")]
     #[default("Interactive hypermedia patterns inspired by data-star.dev/examples, reimagined in idiomatic Bluth with typed structs, signals, routes, and SSE streams — covering all 21 core Datastar v1.0.5 attributes.")]
     pub intro: &'static str,
     #[el(section, class = "mb-8 p-4 bg-gray-900/70 rounded-lg border border-gray-800 space-y-2")]
     pub coverage: CoverageSummary,
-    #[el(div, class = "grid sm:grid-cols-2 gap-4")]
+    #[el(div, class = "grid sm:grid-cols-2 lg:grid-cols-3 gap-4")]
     pub cards: Vec<ExampleDirectoryCard>,
 }
 

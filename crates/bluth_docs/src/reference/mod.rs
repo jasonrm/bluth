@@ -37,7 +37,7 @@ impl<T> ExampleCard<T> {
             title,
             live,
             source: CodeBlock {
-                class: "bg-gray-950 rounded p-3 overflow-x-auto",
+                class: "bg-gray-950 rounded p-3 overflow-x-auto text-sm",
                 source,
             },
         }
@@ -74,6 +74,7 @@ pub struct ReferenceJumpNav {
 }
 
 #[derive(Element)]
+#[el(div, class = "max-w-6xl mx-auto")]
 pub struct ReferencePage {
     #[el]
     #[default(SiteNav::new())]
@@ -81,7 +82,7 @@ pub struct ReferencePage {
     #[el(h1, class = "text-4xl font-bold text-white mb-2")]
     #[default("API Reference")]
     pub heading: &'static str,
-    #[el(p, class = "text-gray-400 mb-6 leading-relaxed")]
+    #[el(p, class = "text-gray-400 mb-6 leading-relaxed max-w-3xl")]
     #[default("Complete reference for Bluth's typed HTML/SVG macros, routes, Axum extractors, testing utilities, and all 21 open-source Datastar attributes, actions, expressions, and SSE streams — followed by live interactive playgrounds.")]
     pub intro: &'static str,
     #[el]

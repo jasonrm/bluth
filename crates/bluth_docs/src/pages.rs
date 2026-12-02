@@ -54,6 +54,7 @@ pub struct QuickStartSection {
 }
 
 #[derive(Element)]
+#[el(div, class = "max-w-3xl mx-auto")]
 pub struct HomePage {
     #[el]
     #[default(SiteNav::new())]
@@ -78,7 +79,7 @@ pub fn home_page() -> HomePage {
     HomePage::new(
         SearchSection::new(Search::results("")),
         QuickStartSection::new(CodeBlock {
-            class: "bg-gray-900 rounded-lg p-4 overflow-x-auto",
+            class: "bg-gray-900 rounded-lg p-4 overflow-x-auto text-sm",
             source: QUICK_START,
         }),
     )

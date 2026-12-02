@@ -117,6 +117,18 @@ test("elements guide renders live components, SVG, routes, and Pretty HTML witho
   await expect(page.locator("#routes")).toContainText("/releases/jasonrm/bluth?tab=notes%20%26%20diff");
   await expect(page.locator("#combinators")).toContainText("fmt::from_fn → 0.42 ms");
   await expect(page.locator("#views")).toContainText("View<AppLayout>");
+
+  // Verify wide viewport layout: side-by-side Rust and HTML panels use the full 1280px viewport
+  const panels = page.locator("#structs pre");
+  await expect(panels).toHaveCount(2);
+  const firstBox = await panels.nth(0).boundingBox();
+  const secondBox = await panels.nth(1).boundingBox();
+  expect(firstBox).not.toBeNull();
+  expect(secondBox).not.toBeNull();
+  expect(firstBox!.width).toBeGreaterThan(520);
+  expect(secondBox!.width).toBeGreaterThan(520);
+  expect(Math.abs(firstBox!.y - secondBox!.y)).toBeLessThan(2);
+
   guard.assertClean();
 });
 

@@ -145,9 +145,15 @@ pub struct SvgDemoRow {
 const SVG_SOURCE: &str = r##"#[derive(Element)]
 #[el(svg, viewBox = "0 0 120 36", class = "h-9 w-30")]
 pub struct CheckmarkMark {
-    #[el(rect, x = "2", y = "2", width = "116", height = "32", rx = "8", fill = "#14532d", stroke = "#22c55e", stroke-width = "1.5")]
+    #[el(
+        rect, x = "2", y = "2", width = "116", height = "32", rx = "8",
+        fill = "#14532d", stroke = "#22c55e", stroke-width = "1.5"
+    )]
     pub frame: (),
-    #[el(path, d = "M20 18 L27 25 L41 11", fill = "none", stroke = "#4ade80", stroke-width = "2.5", stroke-linecap = "round")]
+    #[el(
+        path, d = "M20 18 L27 25 L41 11", fill = "none",
+        stroke = "#4ade80", stroke-width = "2.5", stroke-linecap = "round"
+    )]
     pub tick: (),
     #[el(text, x = "52", y = "22", fill = "#dcfce7", class = "text-xs font-mono")]
     #[default("typed svg")]
@@ -213,7 +219,7 @@ pub struct ShowcaseCard<T> {
     pub header: ShowcaseHeader,
     #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 text-gray-200")]
     pub live: T,
-    #[el(div, class = "grid lg:grid-cols-2 gap-3")]
+    #[el(div, class = "grid lg:grid-cols-2 gap-4")]
     pub panels: ShowcasePanels,
 }
 
@@ -263,11 +269,11 @@ fn showcase_card<T: Html>(
         live,
         panels: ShowcasePanels {
             rust: RustPanel::new(CodeBlock {
-                class: "bg-gray-950 rounded p-3 overflow-x-auto text-xs",
+                class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
                 source: rust_source,
             }),
             html: HtmlPanel::new(OwnedCodeBlock {
-                class: "bg-gray-950 rounded p-3 overflow-x-auto text-xs",
+                class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
                 source: rendered_html,
             }),
         },
@@ -308,7 +314,7 @@ pub struct ViewsSection {
     pub body: &'static str,
     #[el]
     #[default(CodeBlock {
-        class: "bg-gray-950 rounded p-3 overflow-x-auto text-xs",
+        class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
         source: VIEW_SOURCE,
     })]
     pub code: CodeBlock,
@@ -415,73 +421,76 @@ impl Elements {
         );
         let combinators_html = Pretty(&combinators_live).to_string();
 
-        (
-            SiteNav::new(),
-            div(
-                class("mb-6"),
-                (
-                    bluth::el::h1(class("text-4xl font-bold text-white mb-2"), "Elements & HTML"),
-                    bluth::el::p(
-                        class("text-gray-400 leading-relaxed"),
-                        "Bluth is typed HTML, not a template engine. Every preview below renders from a real Rust struct, enum, or combinator — and its HTML column is formatted live via bluth::Pretty.",
+        div(
+            class("max-w-screen-2xl mx-auto"),
+            (
+                SiteNav::new(),
+                div(
+                    class("mb-6 max-w-3xl"),
+                    (
+                        bluth::el::h1(class("text-4xl font-bold text-white mb-2"), "Elements & HTML"),
+                        bluth::el::p(
+                            class("text-gray-400 leading-relaxed"),
+                            "Bluth is typed HTML, not a template engine. Every preview below renders from a real Rust struct, enum, or combinator — and its HTML column is formatted live via bluth::Pretty.",
+                        ),
                     ),
                 ),
-            ),
-            ElementsJumpNav::new(),
-            div(
-                class("space-y-8"),
-                (
-                    bluth::el::section(
-                        bluth::attr::id("structs"),
-                        showcase_card(
-                            "#[derive(Element)] Structs, Roles & Defaults",
-                            "Explicit field roles (#[el], #[attr], #[data]), synthesized code-free new(...), automatic class merging, and HTML auto-escaping.",
-                            card,
-                            STRUCT_SOURCE,
-                            card_html,
+                ElementsJumpNav::new(),
+                div(
+                    class("space-y-8"),
+                    (
+                        bluth::el::section(
+                            bluth::attr::id("structs"),
+                            showcase_card(
+                                "#[derive(Element)] Structs, Roles & Defaults",
+                                "Explicit field roles (#[el], #[attr], #[data]), synthesized code-free new(...), automatic class merging, and HTML auto-escaping.",
+                                card,
+                                STRUCT_SOURCE,
+                                card_html,
+                            ),
                         ),
-                    ),
-                    bluth::el::section(
-                        bluth::attr::id("enums"),
-                        showcase_card(
-                            "Enum Components & Exhaustive Variants",
-                            "Model UI states as ordinary Rust enums — no template if/else chains or stringly-typed variant flags.",
-                            strip,
-                            ENUM_SOURCE,
-                            strip_html,
+                        bluth::el::section(
+                            bluth::attr::id("enums"),
+                            showcase_card(
+                                "Enum Components & Exhaustive Variants",
+                                "Model UI states as ordinary Rust enums — no template if/else chains or stringly-typed variant flags.",
+                                strip,
+                                ENUM_SOURCE,
+                                strip_html,
+                            ),
                         ),
-                    ),
-                    bluth::el::section(
-                        bluth::attr::id("contracts"),
-                        showcase_card(
-                            "Compile-Time HTML5, SVG & Datastar Contracts",
-                            "Invalid tags, attributes, literals, void children, boolean strings, and raw Datastar attributes fail at compile time.",
-                            contracts_preview,
-                            SVG_SOURCE,
-                            svg_html,
+                        bluth::el::section(
+                            bluth::attr::id("contracts"),
+                            showcase_card(
+                                "Compile-Time HTML5, SVG & Datastar Contracts",
+                                "Invalid tags, attributes, literals, void children, boolean strings, and raw Datastar attributes fail at compile time.",
+                                contracts_preview,
+                                SVG_SOURCE,
+                                svg_html,
+                            ),
                         ),
-                    ),
-                    bluth::el::section(
-                        bluth::attr::id("routes"),
-                        showcase_card(
-                            "Typed #[derive(Route)] & Endpoint",
-                            "One struct defines the Axum route pattern, HTTP method, URL formatting, query encoding, and RouteParams extraction.",
-                            route_preview,
-                            ROUTE_SOURCE,
-                            route_html,
+                        bluth::el::section(
+                            bluth::attr::id("routes"),
+                            showcase_card(
+                                "Typed #[derive(Route)] & Endpoint",
+                                "One struct defines the Axum route pattern, HTTP method, URL formatting, query encoding, and RouteParams extraction.",
+                                route_preview,
+                                ROUTE_SOURCE,
+                                route_html,
+                            ),
                         ),
-                    ),
-                    bluth::el::section(
-                        bluth::attr::id("combinators"),
-                        showcase_card(
-                            "Zero-Allocation Combinators & Decorators",
-                            "Compose lists, optional values, typed branches, and formatted output straight into fmt::Formatter without intermediate buffers.",
-                            combinators_live,
-                            COMBINATORS_SOURCE,
-                            combinators_html,
+                        bluth::el::section(
+                            bluth::attr::id("combinators"),
+                            showcase_card(
+                                "Zero-Allocation Combinators & Decorators",
+                                "Compose lists, optional values, typed branches, and formatted output straight into fmt::Formatter without intermediate buffers.",
+                                combinators_live,
+                                COMBINATORS_SOURCE,
+                                combinators_html,
+                            ),
                         ),
+                        ViewsSection::new(),
                     ),
-                    ViewsSection::new(),
                 ),
             ),
         )

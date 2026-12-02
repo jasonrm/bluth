@@ -16,7 +16,7 @@ use crate::reference::ReferenceUrl;
 pub struct CodeBlock {
     #[attr(class)]
     pub class: &'static str,
-    #[el(code, class = "text-sm text-green-400")]
+    #[el(code, class = "text-green-400")]
     pub source: &'static str,
 }
 
@@ -25,7 +25,7 @@ pub struct CodeBlock {
 pub struct OwnedCodeBlock {
     #[attr(class)]
     pub class: &'static str,
-    #[el(code, class = "text-sm text-cyan-300")]
+    #[el(code, class = "text-cyan-300")]
     pub source: String,
 }
 
@@ -64,7 +64,7 @@ pub struct AppDocument<P> {
     #[el(head)]
     pub head: AppHead,
     #[el(body, class = "bg-gray-950 text-gray-100 min-h-screen")]
-    #[el(main, AppLayout::TARGET, class = "max-w-3xl mx-auto px-6 py-12")]
+    #[el(main, AppLayout::TARGET, class = "w-full px-6 py-12")]
     pub body: P,
 }
 
