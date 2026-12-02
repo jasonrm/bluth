@@ -103,6 +103,7 @@ mod tests {
         assert!(html.contains(r#"<nav class="mb-8 flex gap-4 text-gray-400">"#));
         assert!(html.contains(r#"<a href="/" class="underline hover:text-white">Home</a>"#));
         assert!(html.contains(r#"<a href="/catalog" class="underline hover:text-white">Catalog</a>"#));
+        assert!(html.contains(r#"<a href="/examples" class="underline hover:text-white">Examples</a>"#));
         assert!(html.contains(r#"<h1 class="text-4xl font-bold text-white">bluth</h1>"#));
         assert!(html.contains(r#"<div id="ticker-text" data-init="@get('/ticker')"></div>"#));
         assert!(html.contains(
