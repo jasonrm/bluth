@@ -79,6 +79,12 @@ Raw Datastar attributes rejected:
 ```rust,compile_fail
 #[derive(bluth::Element)] #[el(form, data-signals = "{}")] struct Bad;
 ```
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(pre, data-json-signals = "{}")] struct Bad;
+```
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(div, data-on-signal-patch = "x")] struct Bad;
+```
 Boolean attribute contracts:
 ```rust,compile_fail
 #[derive(bluth::Element)] #[el(button, disabled = "false")] struct Bad;

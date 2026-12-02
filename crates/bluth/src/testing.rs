@@ -12,6 +12,7 @@ pub struct ParsedElementsPatch {
     pub mode: PatchMode,
     pub namespace: Option<PatchNamespace>,
     pub view_transition: bool,
+    pub view_transition_selector: Option<String>,
     pub elements: String,
 }
 
@@ -109,6 +110,7 @@ fn parse_elements_frame(lines: &[&str]) -> Result<ParsedElementsPatch, Error> {
     let mut mode = PatchMode::Outer;
     let mut namespace = None;
     let mut view_transition = false;
+    let mut view_transition_selector = None;
     let mut element_lines: Vec<&str> = Vec::new();
 
     for &line in lines {
@@ -134,6 +136,8 @@ fn parse_elements_frame(lines: &[&str]) -> Result<ParsedElementsPatch, Error> {
             });
         } else if let Some(val) = line.strip_prefix("useViewTransition ") {
             view_transition = val == "true";
+        } else if let Some(val) = line.strip_prefix("viewTransitionSelector ") {
+            view_transition_selector = Some(val.to_string());
         } else if let Some(val) = line.strip_prefix("elements ") {
             element_lines.push(val);
         }
@@ -144,6 +148,7 @@ fn parse_elements_frame(lines: &[&str]) -> Result<ParsedElementsPatch, Error> {
         mode,
         namespace,
         view_transition,
+        view_transition_selector,
         elements: element_lines.join("\n"),
     })
 }

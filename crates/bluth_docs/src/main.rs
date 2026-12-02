@@ -3,6 +3,7 @@ mod catalog;
 mod error;
 mod layout;
 mod pages;
+mod reference;
 mod search;
 mod ticker;
 
@@ -14,6 +15,7 @@ use crate::assets::Asset;
 use crate::catalog::{Catalog, CatalogTickUrl, CatalogUrl};
 use crate::error::Error;
 use crate::pages::{Home, HomeUrl};
+use crate::reference::Reference;
 use crate::search::{Search, SearchUrl};
 use crate::ticker::{Ticker, TickerUrl};
 
@@ -22,6 +24,7 @@ async fn run() -> Result<(), Error> {
         .merge(Endpoint::<HomeUrl>::router(Home::get))
         .merge(Endpoint::<CatalogUrl>::router(Catalog::get))
         .merge(Endpoint::<CatalogTickUrl>::router(Catalog::tick))
+        .merge(Reference::router())
         .merge(Endpoint::<SearchUrl>::router(Search::post))
         .route("/assets/{name}", get(Asset::get))
         .merge(Endpoint::<TickerUrl>::router(Ticker::stream));

@@ -100,7 +100,7 @@ pub struct TodoHead {
     pub stylesheet: (),
     #[el(
         script,
-        src = "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.2/bundles/datastar.js",
+        src = "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js",
         type = "module"
     )]
     pub datastar: (),
@@ -161,7 +161,7 @@ async fn main() {
 - **`#[derive(Element)]`**: unified `#[el(tag, ...attrs)]`, stackable field wrappers, `#[el(html, doctype)]`, `#[default(...)]` + synthesized code-free `new(...)`, bare tuple fields, per-tag HTML5/SVG attribute & literal contracts, `AttrValue` (direct `Option<T>` attributes), and zero-allocation `ClassTokens` class merging
 - **`#[derive(Route)]`**: method-safe (`#[route(POST "/users/{id}")]`) and method-agnostic (`#[route("/users/{id}")]`) routes with mid-path params, `#[query]` fields, `Endpoint<R>`, and Axum `RouteParams<T>` extraction
 - **`#[derive(Signals)]`**: zero-allocation streaming JSON signals (`#[attr(signals)]`), tuple-based `PatchSignals::new((Key, value))`, and refactor-safe `SignalExpr` values (`!flag`, `Equal`, `NotEmpty`, `Assign`, `RawExpr`)
-- **Typed Datastar v1.0 & Axum integration**: `Target<C>`, `KeyedTarget<K, C>`, `Event`, `On`, `OnInterval`, `OnIntersect`, `ActionOptions`, `Deferred`, `ErrorText`, `PatchElements`, `RemoveElements`, `PatchSignals`, `Redirect`, `View<L>` / `Layout` / `RequestKind`, `SseEvents`, `SseStream`, `AsyncSse`, `WatchSse`, `BroadcastSse`
+- **Typed Datastar v1.0.5 & Axum integration**: all 21 core Datastar attributes (`InitialSignals`, `Bind`, `JsonSignals`, `On`, `OnInterval`, `OnIntersect`, `OnSignalPatch`, `OnSignalPatchFilter`, `Init`, `Ignore`, `ErrorText`, `Deferred`, `ds::attr`, `ds::style`, `ds::ref_`, `ds::show`, `ds::text`, `ds::class_when`, `ds::computed`, `ds::effect`, `ds::indicator`, `ds::ignore_morph`, `ds::preserve_attr`), core actions (`Peek`, `SetAll`, `ToggleAll`, `Action::Get/Post/Put/Patch/Query/Delete`, `ActionOptions`, `RequestCancellation`), `Target<C>`, `KeyedTarget<K, C>`, `PatchElements` (incl. `view_transition_selector`), `RemoveElements`, `PatchSignals`, `Redirect`, `View<L>` / `Layout` / `RequestKind`, `SseEvents`, `SseStream`, `AsyncSse`, `WatchSse`, `BroadcastSse`
 - **Modern Rust (`1.100.1+`)**: `!` (never type) impls, `std::fmt::from_fn` / `format_args!`, `core::range`, `format_into`, `AllocatedHtml` (`std::alloc::Allocator`), `DropGuard` SSE disconnect cleanup, and `#[diagnostic::do_not_recommend]` + `#[diagnostic::on_unimplemented]` compiler errors
 - **`bluth::testing`**: `SseTranscript`, `Pretty`, `DatastarGet`, `DatastarGetSignals`, `DatastarPost`
 

@@ -23,8 +23,8 @@ use crate::attr::{Attr, AttrValue, BoolAttr, DynAttr, PrefixedName};
 use crate::html::{Attrs, Either, EscapedAttr, Html, Rendered};
 use crate::route::{MethodRoute, Route};
 use crate::signal::{
-    Assign, ExprDisplay, RawExpr, SignalExpr, SignalJson, SignalKey, SignalMap, SignalPatch,
-    Signals, write_json_value,
+    Assign, ExprDisplay, RawExpr, SignalExpr, SignalJson, SignalJsonRef, SignalKey, SignalMap,
+    SignalPatch, Signals, write_json_value,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -255,6 +255,7 @@ pub enum Action<P = String> {
     Post(P),
     Put(P),
     Patch(P),
+    Query(P),
     Delete(P),
 }
 
@@ -265,6 +266,7 @@ impl<P: Display> Display for Action<P> {
             Action::Post(path) => write!(f, "@post('{path}')"),
             Action::Put(path) => write!(f, "@put('{path}')"),
             Action::Patch(path) => write!(f, "@patch('{path}')"),
+            Action::Query(path) => write!(f, "@query('{path}')"),
             Action::Delete(path) => write!(f, "@delete('{path}')"),
         }
     }
@@ -273,6 +275,149 @@ impl<P: Display> Display for Action<P> {
 impl<P: Display> IntoAction for Action<P> {
     fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Display::fmt(self, f)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SignalFilter {
+    pub include: Option<&'static str>,
+    pub exclude: Option<&'static str>,
+}
+
+impl SignalFilter {
+    pub const fn is_empty(&self) -> bool {
+        self.include.is_none() && self.exclude.is_none()
+    }
+
+    fn write_js(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("{")?;
+        let mut wrote = false;
+        if let Some(inc) = self.include {
+            write!(f, "include: /{inc}/")?;
+            wrote = true;
+        }
+        if let Some(exc) = self.exclude {
+            if wrote {
+                f.write_str(", ")?;
+            }
+            write!(f, "exclude: /{exc}/")?;
+        }
+        f.write_str("}")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Peek<E>(pub E);
+
+impl<E: SignalExpr> SignalExpr for Peek<E> {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("@peek(() => ")?;
+        self.0.write_expr(f)?;
+        f.write_str(")")
+    }
+}
+
+impl<E: SignalExpr> Display for Peek<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SetAll<V> {
+    pub value: V,
+    pub filter: SignalFilter,
+}
+
+impl<V> SetAll<V> {
+    pub const fn new(value: V) -> Self {
+        Self {
+            value,
+            filter: SignalFilter {
+                include: None,
+                exclude: None,
+            },
+        }
+    }
+}
+
+impl<V: serde::Serialize> SignalExpr for SetAll<V> {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("@setAll(")?;
+        write_json_value(&self.value, f)?;
+        if !self.filter.is_empty() {
+            f.write_str(", ")?;
+            self.filter.write_js(f)?;
+        }
+        f.write_str(")")
+    }
+}
+
+impl<V: serde::Serialize> Display for SetAll<V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+impl<V: serde::Serialize> IntoAction for SetAll<V> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ToggleAll {
+    pub filter: SignalFilter,
+}
+
+impl ToggleAll {
+    pub const fn new() -> Self {
+        Self {
+            filter: SignalFilter {
+                include: None,
+                exclude: None,
+            },
+        }
+    }
+}
+
+impl SignalExpr for ToggleAll {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("@toggleAll(")?;
+        if !self.filter.is_empty() {
+            self.filter.write_js(f)?;
+        }
+        f.write_str(")")
+    }
+}
+
+impl Display for ToggleAll {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+impl IntoAction for ToggleAll {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RequestCancellation {
+    #[default]
+    Auto,
+    Cleanup,
+    Disabled,
+}
+
+impl RequestCancellation {
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Cleanup => "cleanup",
+            Self::Disabled => "disabled",
+        }
     }
 }
 
@@ -298,9 +443,9 @@ impl RetryStrategy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ActionOptions {
     pub content_type: Option<&'static str>,
-    pub filter_signals_include: Option<&'static str>,
-    pub filter_signals_exclude: Option<&'static str>,
+    pub filter_signals: SignalFilter,
     pub open_when_hidden: bool,
+    pub request_cancellation: RequestCancellation,
     pub retry: Option<RetryStrategy>,
     pub retry_interval: Option<Duration>,
     pub retry_max_count: Option<u32>,
@@ -309,9 +454,9 @@ pub struct ActionOptions {
 impl ActionOptions {
     pub const fn is_empty(&self) -> bool {
         self.content_type.is_none()
-            && self.filter_signals_include.is_none()
-            && self.filter_signals_exclude.is_none()
+            && self.filter_signals.is_empty()
             && !self.open_when_hidden
+            && matches!(self.request_cancellation, RequestCancellation::Auto)
             && self.retry.is_none()
             && self.retry_interval.is_none()
             && self.retry_max_count.is_none()
@@ -332,25 +477,18 @@ impl ActionOptions {
             f.write_str("contentType: ")?;
             write_json_value(ct, f)?;
         }
-        if self.filter_signals_include.is_some() || self.filter_signals_exclude.is_some() {
+        if !self.filter_signals.is_empty() {
             sep(f, &mut wrote)?;
-            f.write_str("filterSignals: {")?;
-            let mut inner = false;
-            if let Some(inc) = self.filter_signals_include {
-                write!(f, "include: /{inc}/")?;
-                inner = true;
-            }
-            if let Some(exc) = self.filter_signals_exclude {
-                if inner {
-                    f.write_str(", ")?;
-                }
-                write!(f, "exclude: /{exc}/")?;
-            }
-            f.write_str("}")?;
+            f.write_str("filterSignals: ")?;
+            self.filter_signals.write_js(f)?;
         }
         if self.open_when_hidden {
             sep(f, &mut wrote)?;
             f.write_str("openWhenHidden: true")?;
+        }
+        if !matches!(self.request_cancellation, RequestCancellation::Auto) {
+            sep(f, &mut wrote)?;
+            write!(f, "requestCancellation: '{}'", self.request_cancellation.as_str())?;
         }
         if let Some(retry) = self.retry {
             sep(f, &mut wrote)?;
@@ -428,6 +566,7 @@ pub enum Event {
     Focus,
     Blur,
     Load,
+    DatastarFetch,
     Custom(&'static str),
 }
 
@@ -443,6 +582,7 @@ impl Event {
             Self::Focus => "focus",
             Self::Blur => "blur",
             Self::Load => "load",
+            Self::DatastarFetch => "datastar-fetch",
             Self::Custom(name) => name,
         }
     }
@@ -470,10 +610,10 @@ pub struct On<V> {
     pub delay: Option<Duration>,
     pub debounce: Option<Duration>,
     pub debounce_leading: bool,
-    pub debounce_notrail: bool,
+    pub debounce_notrailing: bool,
     pub throttle: Option<Duration>,
     pub throttle_noleading: bool,
-    pub throttle_trail: bool,
+    pub throttle_trailing: bool,
     pub view_transition: bool,
 }
 
@@ -494,10 +634,10 @@ impl<V> On<V> {
             delay: None,
             debounce: None,
             debounce_leading: false,
-            debounce_notrail: false,
+            debounce_notrailing: false,
             throttle: None,
             throttle_noleading: false,
-            throttle_trail: false,
+            throttle_trailing: false,
             view_transition: false,
         }
     }
@@ -543,8 +683,8 @@ impl<V: IntoAction> Attrs for On<V> {
             if self.debounce_leading {
                 f.write_str(".leading")?;
             }
-            if self.debounce_notrail {
-                f.write_str(".notrail")?;
+            if self.debounce_notrailing {
+                f.write_str(".notrailing")?;
             }
         }
         if let Some(duration) = self.throttle {
@@ -553,8 +693,8 @@ impl<V: IntoAction> Attrs for On<V> {
             if self.throttle_noleading {
                 f.write_str(".noleading")?;
             }
-            if self.throttle_trail {
-                f.write_str(".trail")?;
+            if self.throttle_trailing {
+                f.write_str(".trailing")?;
             }
         }
         if self.view_transition {
@@ -601,11 +741,17 @@ impl<V: IntoAction> Attrs for OnInterval<V> {
 pub struct OnIntersect<V> {
     pub action: V,
     pub once: bool,
+    pub exit: bool,
     pub half: bool,
     pub full: bool,
+    pub threshold: Option<u8>,
     pub delay: Option<Duration>,
     pub debounce: Option<Duration>,
+    pub debounce_leading: bool,
+    pub debounce_notrailing: bool,
     pub throttle: Option<Duration>,
+    pub throttle_noleading: bool,
+    pub throttle_trailing: bool,
     pub view_transition: bool,
 }
 
@@ -614,11 +760,17 @@ impl<V> OnIntersect<V> {
         Self {
             action,
             once: false,
+            exit: false,
             half: false,
             full: false,
+            threshold: None,
             delay: None,
             debounce: None,
+            debounce_leading: false,
+            debounce_notrailing: false,
             throttle: None,
+            throttle_noleading: false,
+            throttle_trailing: false,
             view_transition: false,
         }
     }
@@ -630,11 +782,17 @@ impl<V: IntoAction> Attrs for OnIntersect<V> {
         if self.once {
             f.write_str("__once")?;
         }
+        if self.exit {
+            f.write_str("__exit")?;
+        }
         if self.half {
             f.write_str("__half")?;
         }
         if self.full {
             f.write_str("__full")?;
+        }
+        if let Some(threshold) = self.threshold {
+            write!(f, "__threshold.{threshold}")?;
         }
         if let Some(duration) = self.delay {
             f.write_str("__delay.")?;
@@ -643,15 +801,249 @@ impl<V: IntoAction> Attrs for OnIntersect<V> {
         if let Some(duration) = self.debounce {
             f.write_str("__debounce.")?;
             write_duration(f, duration)?;
+            if self.debounce_leading {
+                f.write_str(".leading")?;
+            }
+            if self.debounce_notrailing {
+                f.write_str(".notrailing")?;
+            }
         }
         if let Some(duration) = self.throttle {
             f.write_str("__throttle.")?;
             write_duration(f, duration)?;
+            if self.throttle_noleading {
+                f.write_str(".noleading")?;
+            }
+            if self.throttle_trailing {
+                f.write_str(".trailing")?;
+            }
         }
         if self.view_transition {
             f.write_str("__viewtransition")?;
         }
         write!(f, "=\"{}\"", EscapedAttr(ActionDisplay(&self.action)))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnSignalPatch<V> {
+    pub action: V,
+    pub delay: Option<Duration>,
+    pub debounce: Option<Duration>,
+    pub debounce_leading: bool,
+    pub debounce_notrailing: bool,
+    pub throttle: Option<Duration>,
+    pub throttle_noleading: bool,
+    pub throttle_trailing: bool,
+}
+
+impl<V> OnSignalPatch<V> {
+    pub const fn new(action: V) -> Self {
+        Self {
+            action,
+            delay: None,
+            debounce: None,
+            debounce_leading: false,
+            debounce_notrailing: false,
+            throttle: None,
+            throttle_noleading: false,
+            throttle_trailing: false,
+        }
+    }
+}
+
+impl<V: IntoAction> Attrs for OnSignalPatch<V> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(" data-on-signal-patch")?;
+        if let Some(duration) = self.delay {
+            f.write_str("__delay.")?;
+            write_duration(f, duration)?;
+        }
+        if let Some(duration) = self.debounce {
+            f.write_str("__debounce.")?;
+            write_duration(f, duration)?;
+            if self.debounce_leading {
+                f.write_str(".leading")?;
+            }
+            if self.debounce_notrailing {
+                f.write_str(".notrailing")?;
+            }
+        }
+        if let Some(duration) = self.throttle {
+            f.write_str("__throttle.")?;
+            write_duration(f, duration)?;
+            if self.throttle_noleading {
+                f.write_str(".noleading")?;
+            }
+            if self.throttle_trailing {
+                f.write_str(".trailing")?;
+            }
+        }
+        write!(f, "=\"{}\"", EscapedAttr(ActionDisplay(&self.action)))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnSignalPatchFilter {
+    pub filter: SignalFilter,
+}
+
+impl OnSignalPatchFilter {
+    pub const fn new(filter: SignalFilter) -> Self {
+        Self { filter }
+    }
+}
+
+impl Attrs for OnSignalPatchFilter {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(" data-on-signal-patch-filter=\"")?;
+        self.filter.write_js(f)?;
+        f.write_str("\"")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct JsonSignals {
+    pub filter: SignalFilter,
+    pub terse: bool,
+}
+
+impl JsonSignals {
+    pub const fn new() -> Self {
+        Self {
+            filter: SignalFilter {
+                include: None,
+                exclude: None,
+            },
+            terse: false,
+        }
+    }
+}
+
+impl Attrs for JsonSignals {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(" data-json-signals")?;
+        if self.terse {
+            f.write_str("__terse")?;
+        }
+        if !self.filter.is_empty() {
+            f.write_str("=\"")?;
+            self.filter.write_js(f)?;
+            f.write_str("\"")?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InitialSignals<S> {
+    pub signals: S,
+    pub only_if_missing: bool,
+}
+
+impl<S: Signals> InitialSignals<S> {
+    pub const fn new(signals: S) -> Self {
+        Self {
+            signals,
+            only_if_missing: false,
+        }
+    }
+}
+
+impl<S: Signals> Attrs for InitialSignals<S> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.only_if_missing {
+            write!(
+                f,
+                " data-signals__ifmissing=\"{}\"",
+                EscapedAttr(SignalJsonRef(&self.signals))
+            )
+        } else {
+            write!(
+                f,
+                " data-signals=\"{}\"",
+                EscapedAttr(SignalJsonRef(&self.signals))
+            )
+        }
+    }
+}
+
+pub struct Bind<T> {
+    pub key: SignalKey<T>,
+    pub prop: Option<&'static str>,
+    pub event: Option<&'static str>,
+    pub case: Option<&'static str>,
+}
+
+impl<T> Bind<T> {
+    pub const fn new(key: SignalKey<T>) -> Self {
+        Self {
+            key,
+            prop: None,
+            event: None,
+            case: None,
+        }
+    }
+}
+
+impl<T> Copy for Bind<T> {}
+
+impl<T> Clone for Bind<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Attrs for Bind<T> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.prop.is_none() && self.event.is_none() && self.case.is_none() {
+            return write!(f, " data-bind=\"{}\"", EscapedAttr(self.key.name));
+        }
+        write!(f, " data-bind:{}", self.key.name)?;
+        if let Some(case) = self.case {
+            write!(f, "__case.{case}")?;
+        }
+        if let Some(prop) = self.prop {
+            write!(f, "__prop.{prop}")?;
+        }
+        if let Some(event) = self.event {
+            write!(f, "__event.{event}")?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ignore {
+    pub enabled: bool,
+    pub self_only: bool,
+}
+
+impl Ignore {
+    pub const fn new() -> Self {
+        Self {
+            enabled: true,
+            self_only: false,
+        }
+    }
+}
+
+impl Default for Ignore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Attrs for Ignore {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.enabled {
+            return Ok(());
+        }
+        if self.self_only {
+            f.write_str(" data-ignore__self")
+        } else {
+            f.write_str(" data-ignore")
+        }
     }
 }
 
@@ -675,11 +1067,8 @@ pub const fn signal_map(map: SignalMap) -> Attr<SignalMap> {
     }
 }
 
-pub const fn bind<T>(key: SignalKey<T>) -> Attr<&'static str> {
-    Attr {
-        name: "data-bind",
-        value: key.name,
-    }
+pub const fn bind<T>(key: SignalKey<T>) -> Bind<T> {
+    Bind::new(key)
 }
 
 pub const fn indicator<T>(key: SignalKey<T>) -> Attr<&'static str> {
@@ -750,16 +1139,38 @@ pub const fn ref_(name: &'static str) -> Attr<&'static str> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Init<A>(pub A);
+pub struct Init<A> {
+    pub action: A,
+    pub delay: Option<Duration>,
+    pub view_transition: bool,
+}
+
+impl<A> Init<A> {
+    pub const fn new(action: A) -> Self {
+        Self {
+            action,
+            delay: None,
+            view_transition: false,
+        }
+    }
+}
 
 impl<A: IntoAction> Attrs for Init<A> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, " data-init=\"{}\"", EscapedAttr(ActionDisplay(&self.0)))
+        f.write_str(" data-init")?;
+        if let Some(duration) = self.delay {
+            f.write_str("__delay.")?;
+            write_duration(f, duration)?;
+        }
+        if self.view_transition {
+            f.write_str("__viewtransition")?;
+        }
+        write!(f, "=\"{}\"", EscapedAttr(ActionDisplay(&self.action)))
     }
 }
 
 pub const fn init<A: IntoAction>(action: A) -> Init<A> {
-    Init(action)
+    Init::new(action)
 }
 
 pub const fn computed<E: SignalExpr>(
@@ -782,10 +1193,10 @@ pub const fn effect<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
     }
 }
 
-pub const fn ignore(enabled: bool) -> BoolAttr {
-    BoolAttr {
-        name: "data-ignore",
+pub const fn ignore(enabled: bool) -> Ignore {
+    Ignore {
         enabled,
+        self_only: false,
     }
 }
 
@@ -938,6 +1349,7 @@ pub struct PatchElements<T, S = Selector> {
     pub mode: PatchMode,
     pub namespace: Option<PatchNamespace>,
     pub view_transition: bool,
+    pub view_transition_selector: Option<Selector>,
     pub elements: T,
 }
 
@@ -948,6 +1360,7 @@ impl<T: Html> PatchElements<T, Selector> {
             mode: PatchMode::Outer,
             namespace: None,
             view_transition: false,
+            view_transition_selector: None,
             elements,
         }
     }
@@ -960,6 +1373,7 @@ impl<T: Html, S: PatchTarget<T>> PatchElements<T, S> {
             mode: PatchMode::Outer,
             namespace: None,
             view_transition: false,
+            view_transition_selector: None,
             elements,
         }
     }
@@ -985,6 +1399,10 @@ impl<T: Html, S: TargetSelector> SseEvent for PatchElements<T, S> {
 
         if self.view_transition {
             writeln!(f, "data: useViewTransition {}", self.view_transition)?;
+        }
+
+        if let Some(ref vt_selector) = self.view_transition_selector {
+            writeln!(f, "data: viewTransitionSelector {vt_selector}")?;
         }
 
         let mut lines = ElementLines {
@@ -1014,10 +1432,11 @@ impl<T: Html, S: TargetSelector> IntoResponse for PatchElements<T, S> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoveElements<S = Selector> {
     pub selector: S,
     pub view_transition: bool,
+    pub view_transition_selector: Option<Selector>,
 }
 
 impl<S: TargetSelector> RemoveElements<S> {
@@ -1025,6 +1444,7 @@ impl<S: TargetSelector> RemoveElements<S> {
         Self {
             selector,
             view_transition: false,
+            view_transition_selector: None,
         }
     }
 }
@@ -1038,6 +1458,9 @@ impl<S: TargetSelector> SseEvent for RemoveElements<S> {
         writeln!(f, "data: mode remove")?;
         if self.view_transition {
             writeln!(f, "data: useViewTransition true")?;
+        }
+        if let Some(ref vt_selector) = self.view_transition_selector {
+            writeln!(f, "data: viewTransitionSelector {vt_selector}")?;
         }
         writeln!(f)
     }

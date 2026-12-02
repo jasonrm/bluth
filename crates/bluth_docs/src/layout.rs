@@ -8,6 +8,7 @@ use bluth::{Element, Html, Layout};
 use crate::assets::Asset;
 use crate::catalog::CatalogUrl;
 use crate::pages::HomeUrl;
+use crate::reference::ReferenceUrl;
 
 #[derive(Element)]
 #[el(a)]
@@ -30,6 +31,9 @@ pub struct SiteNav {
     #[el]
     #[default(NavLink::new(CatalogUrl, "Catalog"))]
     pub catalog: NavLink<CatalogUrl>,
+    #[el]
+    #[default(NavLink::new(ReferenceUrl, "Reference"))]
+    pub reference: NavLink<ReferenceUrl>,
 }
 
 #[derive(Element)]

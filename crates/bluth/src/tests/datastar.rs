@@ -2,10 +2,12 @@ use std::time::Duration;
 
 use crate::attr::{class, kind};
 use crate::datastar::{
-    Action, ActionOptions, ActionRequest, Deferred, ErrorText, Event, KeyedTarget, LoadTrigger,
-    On, OnIntersect, OnInterval, PatchElements, PatchMode, PatchNamespace, PatchSignals, Redirect,
-    RemoveElements, RetryStrategy, SseEvents, Target, attr as ds_attr, bind, class_when, indicator,
-    init, ref_, show, signals, style as ds_style, text,
+    Action, ActionOptions, ActionRequest, Bind, Deferred, ErrorText, Event, Ignore, Init,
+    InitialSignals, JsonSignals, KeyedTarget, LoadTrigger, On, OnIntersect, OnInterval,
+    OnSignalPatch, OnSignalPatchFilter, PatchElements, PatchMode, PatchNamespace, PatchSignals,
+    Peek, Redirect, RemoveElements, RequestCancellation, RetryStrategy, Selector, SetAll,
+    SignalFilter, SseEvents, Target, ToggleAll, attr as ds_attr, bind, class_when, indicator, init,
+    ref_, show, signals, style as ds_style, text,
 };
 use crate::el::{div, form, input, span};
 use crate::testing::SseTranscript;
@@ -277,4 +279,116 @@ fn signal_map_merges_typed_entries_and_action_display() {
     assert_eq!(map.signal(UserSignals::USER_NAME).expect("read"), "john");
     assert_eq!(map.signal(UserSignals::PAGE_NUMBER).expect("read"), 3);
     assert_eq!(Action::Get("/x").to_string(), "@get('/x')");
+    assert_eq!(Action::Query("/search").to_string(), "@query('/search')");
+}
+
+#[test]
+fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
+    #[derive(Default, Signals)]
+    struct DemoSignals {
+        count: i32,
+        checked: bool,
+    }
+
+    let filter = SignalFilter {
+        include: Some("^count$"),
+        exclude: Some("^_"),
+    };
+
+    let node = div(
+        (
+            InitialSignals {
+                only_if_missing: true,
+                ..InitialSignals::new(DemoSignals::default())
+            },
+            JsonSignals {
+                filter,
+                terse: true,
+            },
+            OnSignalPatchFilter::new(filter),
+            OnSignalPatch {
+                debounce: Some(Duration::from_millis(150)),
+                debounce_notrailing: true,
+                ..OnSignalPatch::new(RawExpr("console.log(patch)"))
+            },
+            Init {
+                delay: Some(Duration::from_millis(250)),
+                view_transition: true,
+                ..Init::new(Assign(DemoSignals::COUNT, 1))
+            },
+            Ignore {
+                self_only: true,
+                ..Ignore::new()
+            },
+            On {
+                throttle: Some(Duration::from_secs(1)),
+                throttle_trailing: true,
+                ..On::new(Event::DatastarFetch, RawExpr("console.log(evt.detail)"))
+            },
+            OnIntersect {
+                exit: true,
+                threshold: Some(25),
+                ..OnIntersect::new(SetAll {
+                    value: 0,
+                    filter: SignalFilter {
+                        include: Some("^count$"),
+                        exclude: None,
+                    },
+                })
+            },
+            On::new(
+                Event::Click,
+                ToggleAll {
+                    filter: SignalFilter {
+                        include: Some("^checked$"),
+                        exclude: None,
+                    },
+                },
+            ),
+            Bind {
+                prop: Some("checked"),
+                event: Some("change"),
+                ..Bind::new(DemoSignals::CHECKED)
+            },
+            text(Peek(DemoSignals::COUNT)),
+        ),
+        (),
+    )
+    .to_string();
+
+    assert!(node.contains(r#"data-signals__ifmissing="{&quot;count&quot;:0,&quot;checked&quot;:false}""#));
+    assert!(node.contains(r#"data-json-signals__terse="{include: /^count$/, exclude: /^_/}""#));
+    assert!(node.contains(r#"data-on-signal-patch-filter="{include: /^count$/, exclude: /^_/}""#));
+    assert!(node.contains(r#"data-on-signal-patch__debounce.150ms.notrailing="console.log(patch)""#));
+    assert!(node.contains(r#"data-init__delay.250ms__viewtransition="$count = 1""#));
+    assert!(node.contains("data-ignore__self"));
+    assert!(node.contains(r#"data-on:datastar-fetch__throttle.1s.trailing="console.log(evt.detail)""#));
+    assert!(node.contains(r#"data-on-intersect__exit__threshold.25="@setAll(0, {include: /^count$/})""#));
+    assert!(node.contains(r#"data-on:click="@toggleAll({include: /^checked$/})""#));
+    assert!(node.contains("data-bind:checked__prop.checked__event.change"));
+    assert!(node.contains(r#"data-text="@peek(() =&gt; $count)""#));
+
+    let req = ActionRequest::new(
+        SearchRoute,
+        ActionOptions {
+            filter_signals: filter,
+            request_cancellation: RequestCancellation::Cleanup,
+            ..ActionOptions::default()
+        },
+    );
+    assert_eq!(
+        req.to_string(),
+        "@post('/search', {filterSignals: {include: /^count$/, exclude: /^_/}, requestCancellation: 'cleanup'})"
+    );
+
+    let patch = PatchElements {
+        selector: Some(Selector::id("card")),
+        view_transition: true,
+        view_transition_selector: Some(Selector::id("shell")),
+        ..PatchElements::new(span((), "ok"))
+    };
+    let transcript: SseTranscript = patch.to_string().parse().expect("parse");
+    let parsed = transcript.patches()[0];
+    assert!(parsed.view_transition);
+    assert_eq!(parsed.view_transition_selector.as_deref(), Some("#shell"));
 }
