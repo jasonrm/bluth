@@ -1,33 +1,78 @@
-use crate::datastar::Action;
+use crate::datastar::{Action, Event, On};
+use crate::el::a;
+use crate::{FromRouteParts, HttpMethod, MethodRoute, Route, attr};
 
-define_url!(SearchUrl, "/search");
-define_url!(UserPageUrl, "/users", user_id: u64);
-define_url!(ItemDetailUrl, "/items/detail", item_id: u64, active: bool);
-define_url!(NamedUrl, "/items", name: String);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
+#[route(POST "/search")]
+struct SearchUrl;
+
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
+#[route(GET "/users/{user_id}/posts/{post_id}")]
+struct UserPostUrl {
+    user_id: u64,
+    post_id: u64,
+    #[query]
+    tab: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
+#[route("/items/{name}")]
+struct NamedItemUrl {
+    name: String,
+    #[query(name = "p")]
+    page: u32,
+}
 
 #[test]
-fn static_url_pattern_and_action() {
+fn static_method_route_pattern_method_and_action() {
     assert_eq!(SearchUrl::PATTERN, "/search");
+    assert_eq!(SearchUrl::METHOD, HttpMethod::Post);
     assert_eq!(SearchUrl.path(), "/search");
-    assert_eq!(Action::Post(SearchUrl).to_string(), "@post('/search')");
+    assert_eq!(
+        a(On::new(Event::Click, SearchUrl), "go").to_string(),
+        r#"<a data-on:click="@post('/search')">go</a>"#
+    );
 }
 
 #[test]
-fn single_and_multi_param_urls() {
-    assert_eq!(UserPageUrl::PATTERN, "/users/{user_id}");
-    let user = UserPageUrl::new(12345);
-    assert_eq!(user.path(), "/users/12345");
-    assert_eq!(user.user_id, 12345);
-    assert_eq!(Action::Delete(user).to_string(), "@delete('/users/12345')");
+fn mid_path_params_and_optional_query_roundtrip() {
+    assert_eq!(UserPostUrl::PATTERN, "/users/{user_id}/posts/{post_id}");
+    assert_eq!(UserPostUrl::METHOD, HttpMethod::Get);
 
-    let detail = ItemDetailUrl::new(5333, true);
-    assert_eq!(ItemDetailUrl::PATTERN, "/items/detail/{item_id}/{active}");
-    assert_eq!(detail.path(), "/items/detail/5333/true");
+    let without_query = UserPostUrl::new(42, 7, None);
+    assert_eq!(without_query.path(), "/users/42/posts/7");
+    assert_eq!(
+        a(attr::href(&without_query), "post").to_string(),
+        r#"<a href="/users/42/posts/7">post</a>"#
+    );
+
+    let with_query = UserPostUrl {
+        user_id: 42,
+        post_id: 7,
+        tab: Some("a & b".to_owned()),
+    };
+    assert_eq!(with_query.path(), "/users/42/posts/7?tab=a%20%26%20b");
+
+    let parsed =
+        UserPostUrl::from_route_parts(&[("user_id", "42"), ("post_id", "7")], "tab=a%20%26%20b")
+            .expect("parse route");
+    assert_eq!(parsed, with_query);
 }
 
 #[test]
-fn url_encodes_path_segments() {
-    assert_eq!(NamedUrl::PATTERN, "/items/{name}");
-    let url = NamedUrl::new("a/b c?d".into());
-    assert_eq!(url.path(), "/items/a%2Fb%20c%3Fd");
+fn method_agnostic_route_encodes_segments_and_required_query() {
+    let url = NamedItemUrl {
+        name: "a/b c?d".to_owned(),
+        page: 3,
+    };
+    assert_eq!(NamedItemUrl::PATTERN, "/items/{name}");
+    assert_eq!(url.path(), "/items/a%2Fb%20c%3Fd?p=3");
+    assert_eq!(
+        Action::Delete(&url).to_string(),
+        "@delete('/items/a%2Fb%20c%3Fd?p=3')"
+    );
+
+    let parsed = NamedItemUrl::from_route_parts(&[("name", "a%2Fb%20c%3Fd")], "p=3")
+        .expect("parse named");
+    assert_eq!(parsed, url);
 }

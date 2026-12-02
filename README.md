@@ -1,6 +1,6 @@
 # bluth
 
-Typed HTML and Datastar primitives for Rust. Components are plain Rust structs and enums (`#[derive(Element)]`) built on typed `Html`/`Attrs` values — auto-escaped, zero template files, zero HTML/interpolation DSLs, no fluent builders.
+Typed HTML and Datastar primitives for Rust (`1.100.1+`). Components are plain Rust structs and enums (`#[derive(Element)]`) built on typed `Html`/`Attrs` values — auto-escaped, zero template files, zero HTML/interpolation DSLs, no fluent builders.
 
 ## Installation
 
@@ -10,22 +10,33 @@ cargo add bluth --features axum
 
 ## Example
 
-A todo app with typed signals, routes, targets, and SSE patches:
+A todo app with typed routes, signals, targets, defaults, and SSE patches:
 
 ```rust
-use axum::response::IntoResponse;
-use axum::routing::{get, post};
 use axum::Router;
-use bluth::attr::Attr;
+use axum::response::IntoResponse;
 use bluth::datastar::{
-    Action, On, PatchElements, PatchMode, PatchSignals, SseEvents, Target, bind, signals_of,
+    Event, KeyedTarget, On, PatchElements, PatchMode, PatchSignals, RemoveElements, SseEvents,
+    Target, bind,
 };
-use bluth::{Document, Element, Signal, SignalMap, Signals, define_url};
+use bluth::{Element, Endpoint, Route, RouteParams, Signal, Signals};
 
-define_url!(TodosUrl, "/todos");
-define_url!(TodoUrl, "/todos", todo_id: u32);
+#[derive(Clone, Copy, Route)]
+#[route(GET "/")]
+pub struct HomeUrl;
 
-const TODO_LIST: Target = Target("todo-list");
+#[derive(Clone, Copy, Route)]
+#[route(POST "/todos")]
+pub struct CreateTodoUrl;
+
+#[derive(Clone, Copy, Route)]
+#[route(DELETE "/todos/{todo_id}")]
+pub struct DeleteTodoUrl {
+    pub todo_id: u32,
+}
+
+const TODO_LIST: Target = Target::new("todo-list");
+const TODO_ITEM: KeyedTarget<u32> = KeyedTarget::new("todo-");
 
 #[derive(Default, Signals)]
 pub struct TodoSignals {
@@ -33,67 +44,62 @@ pub struct TodoSignals {
 }
 
 #[derive(Element)]
-#[element(li)]
-#[attr(class = "todo-item")]
+#[el(li, TODO_ITEM.at(*id), class = "todo-item")]
 pub struct TodoItem {
     #[data]
     pub id: u32,
-    #[element(span)]
+    #[el(span)]
     pub text: String,
-    #[element(button)]
-    #[attr(On::new("click", Action::Delete(TodoUrl::new(*id))))]
+    #[el(button, type = "button", On::new(Event::Click, DeleteTodoUrl::new(*id)))]
+    #[default("×")]
     pub delete: &'static str,
 }
 
 #[derive(Element)]
-#[element(input)]
-#[attr(type = "text", placeholder = "New todo...", bind(TodoSignals::NEW_TODO))]
+#[el(input, type = "text", placeholder = "New todo...", bind(TodoSignals::NEW_TODO))]
 pub struct TodoInput;
 
 #[derive(Element)]
-#[element(form)]
-#[attr(On { prevent: true, ..On::new("submit", Action::Post(TodosUrl)) })]
+#[el(form, On { prevent: true, ..On::new(Event::Submit, CreateTodoUrl) })]
 pub struct TodoForm {
-    #[attr]
-    pub signals: Attr<SignalMap>,
-    #[element]
+    #[attr(signals)]
+    #[default(TodoSignals::default())]
+    pub signals: TodoSignals,
+    #[el]
+    #[default(TodoInput)]
     pub input: TodoInput,
-    #[element(button)]
-    #[attr(type = "submit")]
+    #[el(button, type = "submit")]
+    #[default("Add")]
     pub submit: &'static str,
 }
 
 #[derive(Element)]
-#[element(ul)]
-#[attr(TODO_LIST.id(), class = "todos")]
+#[el(ul, TODO_LIST, class = "todos")]
 pub struct TodoList {
-    #[element]
+    #[el]
     pub items: Vec<TodoItem>,
 }
 
 #[derive(Element)]
-#[element(html)]
-#[attr(lang = "en")]
+#[el(html, doctype, lang = "en")]
 pub struct TodoPage {
-    #[element(head)]
+    #[el(head)]
     pub head: TodoHead,
-    #[element(body)]
-    #[attr(class = "container")]
+    #[el(body, class = "container")]
+    #[el(main)]
     pub body: TodoBody,
 }
 
 #[derive(Element)]
 pub struct TodoHead {
-    #[element(meta)]
-    #[attr(charset = "utf-8")]
+    #[el(meta, charset = "utf-8")]
     pub charset: (),
-    #[element(title)]
+    #[el(title)]
     pub title: &'static str,
-    #[element(link)]
-    #[attr(rel = "stylesheet", href = "/app.css")]
+    #[el(link, rel = "stylesheet", href = "/app.css")]
     pub stylesheet: (),
-    #[element(script)]
-    #[attr(
+    #[el(
+        script,
         src = "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.2/bundles/datastar.js",
         type = "module"
     )]
@@ -101,62 +107,49 @@ pub struct TodoHead {
 }
 
 #[derive(Element)]
-#[element(div)]
-#[attr(class = "container")]
 pub struct TodoBody {
-    #[element(h1)]
+    #[el(h1)]
+    #[default("My Todos")]
     pub heading: &'static str,
-    #[element]
+    #[el]
+    #[default(TodoForm::new())]
     pub form: TodoForm,
-    #[element]
+    #[el]
     pub list: TodoList,
 }
 
 async fn index() -> impl IntoResponse {
-    let initial = TodoSignals::default();
-
-    Document::new(TodoPage {
-        head: TodoHead {
-            charset: (),
-            title: "My Todos",
-            stylesheet: (),
-            datastar: (),
-        },
-        body: TodoBody {
-            heading: "My Todos",
-            form: TodoForm {
-                signals: signals_of(&initial).expect("signals"),
-                input: TodoInput,
-                submit: "Add",
-            },
-            list: TodoList {
-                items: vec![
-                    TodoItem { id: 1, text: "Learn Rust".to_owned(), delete: "×" },
-                    TodoItem { id: 2, text: "Build with Bluth".to_owned(), delete: "×" },
-                ],
-            },
-        },
-    })
+    TodoPage {
+        head: TodoHead::new("My Todos"),
+        body: TodoBody::new(TodoList {
+            items: vec![
+                TodoItem::new(1, "Learn Rust".to_owned()),
+                TodoItem::new(2, "Build with Bluth".to_owned()),
+            ],
+        }),
+    }
 }
 
 async fn add_todo(Signal(TodoSignals { new_todo }): Signal<TodoSignals>) -> impl IntoResponse {
-    let clear = PatchSignals::from_entries(vec![
-        TodoSignals::NEW_TODO.entry(String::new()).expect("clear"),
-    ]);
+    let clear = PatchSignals::new((TodoSignals::NEW_TODO, ""));
     let append = PatchElements {
         selector: Some(TODO_LIST.selector()),
         mode: PatchMode::Append,
-        ..PatchElements::new(TodoItem { id: 3, text: new_todo, delete: "×" })
+        ..PatchElements::new(TodoItem::new(3, new_todo))
     };
-
     SseEvents((clear, append))
+}
+
+async fn delete_todo(RouteParams(DeleteTodoUrl { todo_id }): RouteParams<DeleteTodoUrl>) -> impl IntoResponse {
+    RemoveElements::new(TODO_ITEM.at(todo_id))
 }
 
 #[tokio::main]
 async fn main() {
     let app = Router::new()
-        .route("/", get(index))
-        .route(TodosUrl::PATTERN, post(add_todo));
+        .merge(Endpoint::<HomeUrl>::router(index))
+        .merge(Endpoint::<CreateTodoUrl>::router(add_todo))
+        .merge(Endpoint::<DeleteTodoUrl>::router(delete_todo));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     axum::serve(listener, app).await.unwrap();
@@ -165,13 +158,12 @@ async fn main() {
 
 ## Features
 
-- `#[derive(Element)]` for struct and enum components with compile-time HTML5 tag/void/attribute contracts, explicit field roles (`#[element]`, `#[attr]`, `#[data]`), and zero-allocation `ClassTokens` class merging
-- Plain Rust HTML building blocks (`el::*`, `attr::*`, `Document`) with automatic text & attribute escaping
-- Zero-allocation composition via tuples, `Option`, `Either`, `Each`, `MapOr`, `Text`, and `Raw`
-- `#[derive(Signals)]` for scoped, camelCase Datastar signal structs and `SignalKey<T>` constants
-- Typed Datastar primitives: `Target`, `Action`, `On`, `OnInterval`, `ds::bind`, `ds::indicator`, `ds::signals_of`
-- Axum integration: `Document: IntoResponse`, `Signal<T>`, `SignalMap`, `PatchElements`, `PatchSignals`, `SseEvents`, `SseStream`
-- `define_url!` for static and percent-encoded parameterized routes
+- **`#[derive(Element)]`**: unified `#[el(tag, ...attrs)]`, stackable field wrappers, `#[el(html, doctype)]`, `#[default(...)]` + synthesized code-free `new(...)`, bare tuple fields, per-tag HTML5/SVG attribute & literal contracts, `AttrValue` (direct `Option<T>` attributes), and zero-allocation `ClassTokens` class merging
+- **`#[derive(Route)]`**: method-safe (`#[route(POST "/users/{id}")]`) and method-agnostic (`#[route("/users/{id}")]`) routes with mid-path params, `#[query]` fields, `Endpoint<R>`, and Axum `RouteParams<T>` extraction
+- **`#[derive(Signals)]`**: zero-allocation streaming JSON signals (`#[attr(signals)]`), tuple-based `PatchSignals::new((Key, value))`, and refactor-safe `SignalExpr` values (`!flag`, `Equal`, `NotEmpty`, `Assign`, `RawExpr`)
+- **Typed Datastar v1.0 & Axum integration**: `Target<C>`, `KeyedTarget<K, C>`, `Event`, `On`, `OnInterval`, `OnIntersect`, `ActionOptions`, `Deferred`, `ErrorText`, `PatchElements`, `RemoveElements`, `PatchSignals`, `Redirect`, `View<L>` / `Layout` / `RequestKind`, `SseEvents`, `SseStream`, `AsyncSse`, `WatchSse`, `BroadcastSse`
+- **Modern Rust (`1.100.1+`)**: `!` (never type) impls, `std::fmt::from_fn` / `format_args!`, `core::range`, `format_into`, `AllocatedHtml` (`std::alloc::Allocator`), `DropGuard` SSE disconnect cleanup, and `#[diagnostic::do_not_recommend]` + `#[diagnostic::on_unimplemented]` compiler errors
+- **`bluth::testing`**: `SseTranscript`, `Pretty`, `DatastarGet`, `DatastarGetSignals`, `DatastarPost`
 
 ## License
 

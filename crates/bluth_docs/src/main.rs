@@ -6,23 +6,25 @@ mod pages;
 mod search;
 mod ticker;
 
+use axum::Router;
+use axum::routing::get;
+use bluth::Endpoint;
+
 use crate::assets::Asset;
 use crate::catalog::{Catalog, CatalogTickUrl, CatalogUrl};
 use crate::error::Error;
-use crate::pages::Home;
+use crate::pages::{Home, HomeUrl};
 use crate::search::{Search, SearchUrl};
 use crate::ticker::{Ticker, TickerUrl};
-use axum::Router;
-use axum::routing::{get, post};
 
 async fn run() -> Result<(), Error> {
     let app = Router::new()
-        .route("/", get(Home::get))
-        .route(CatalogUrl::PATTERN, get(Catalog::get))
-        .route(CatalogTickUrl::PATTERN, get(Catalog::tick))
-        .route(SearchUrl::PATTERN, post(Search::post))
+        .merge(Endpoint::<HomeUrl>::router(Home::get))
+        .merge(Endpoint::<CatalogUrl>::router(Catalog::get))
+        .merge(Endpoint::<CatalogTickUrl>::router(Catalog::tick))
+        .merge(Endpoint::<SearchUrl>::router(Search::post))
         .route("/assets/{name}", get(Asset::get))
-        .route(TickerUrl::PATTERN, get(Ticker::stream));
+        .merge(Endpoint::<TickerUrl>::router(Ticker::stream));
 
     lambda_http::run_with_streaming_response(app)
         .await

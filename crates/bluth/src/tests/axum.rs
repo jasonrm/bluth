@@ -1,26 +1,51 @@
-use crate::datastar::{Action, PatchElements, PatchSignals, SseEvents, SseStream};
-use crate::el::{body, html, span};
-use crate::{Document, Error, Signal, SignalMap, Signals};
 use axum::body::Body;
-use axum::extract::{FromRequest, Request};
+use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::{Method, StatusCode, header};
 use axum::response::IntoResponse;
 
+use crate::datastar::{
+    AsyncSse, BroadcastSse, PatchElements, PatchMode, PatchSignals, SseEvents, SseSink, WatchSse,
+};
+use crate::el::{body, html, span};
+use crate::testing::{DatastarGet, DatastarGetSignals, DatastarPost, SseTranscript};
+use crate::{
+    BareLayout, Document, Element, Endpoint, Error, RequestKind, Route, RouteParams, Signal,
+    SignalMap, Signals, View,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
+#[route(POST "/register")]
+struct RegisterUrl;
+
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
+#[route(GET "/search")]
+struct SearchUrl;
+
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
+#[route(GET "/users/{user_id}")]
+struct UserUrl {
+    user_id: u64,
+    #[query]
+    tab: Option<String>,
+}
+
 #[tokio::test]
-async fn signal_extractor_post_json_multi_field() -> Result<(), anyhow::Error> {
+async fn signal_extractor_post_json_and_get_query_via_testing_helpers() -> Result<(), anyhow::Error>
+{
     #[derive(Debug, PartialEq, Signals)]
     struct RegisterSignals {
         user_name: String,
         user_email: String,
     }
 
-    let json_body = r#"{"userName":"John Doe","userEmail":"john@example.com"}"#;
-    let request = Request::builder()
-        .method(Method::POST)
-        .uri("/register")
-        .header(header::CONTENT_TYPE, "application/json")
-        .header("Datastar-Request", "true")
-        .body(Body::from(json_body))?;
+    let request = DatastarPost {
+        route: RegisterUrl,
+        signals: RegisterSignals {
+            user_name: "John Doe".into(),
+            user_email: "john@example.com".into(),
+        },
+    }
+    .request()?;
 
     let Signal(signals) = Signal::<RegisterSignals>::from_request(request, &()).await?;
     assert_eq!(
@@ -31,25 +56,21 @@ async fn signal_extractor_post_json_multi_field() -> Result<(), anyhow::Error> {
         }
     );
 
-    Ok(())
-}
-
-#[tokio::test]
-async fn signal_extractor_get_query() -> Result<(), anyhow::Error> {
     #[derive(Debug, PartialEq, Signals)]
     struct SearchSignals {
         search_term: String,
     }
 
-    let query = "datastar=%7B%22searchTerm%22%3A%22test%20query%22%7D";
-    let request = Request::builder()
-        .method(Method::GET)
-        .uri(format!("/search?{query}"))
-        .header("Datastar-Request", "true")
-        .body(Body::empty())?;
+    let get_req = DatastarGetSignals {
+        route: SearchUrl,
+        signals: SearchSignals {
+            search_term: "test query".into(),
+        },
+    }
+    .request()?;
 
-    let Signal(signals) = Signal::<SearchSignals>::from_request(request, &()).await?;
-    assert_eq!(signals.search_term, "test query");
+    let Signal(query_signals) = Signal::<SearchSignals>::from_request(get_req, &()).await?;
+    assert_eq!(query_signals.search_term, "test query");
 
     Ok(())
 }
@@ -71,11 +92,7 @@ async fn signal_extractor_errors() -> Result<(), anyhow::Error> {
         Err(Error::MissingDatastarHeader)
     ));
 
-    let no_query = Request::builder()
-        .method(Method::GET)
-        .uri("/search")
-        .header("Datastar-Request", "true")
-        .body(Body::empty())?;
+    let no_query = DatastarGet(SearchUrl).request()?;
     assert!(matches!(
         SignalMap::from_request(no_query, &()).await,
         Err(Error::MissingDatastarQuery)
@@ -107,7 +124,7 @@ async fn signal_extractor_errors() -> Result<(), anyhow::Error> {
 }
 
 #[tokio::test]
-async fn document_into_response_sets_html_content_type() -> Result<(), anyhow::Error> {
+async fn document_and_doctype_element_into_response() -> Result<(), anyhow::Error> {
     let doc = Document::new(html((), body((), span((), "hello"))));
     let (parts, body) = doc.into_response().into_parts();
 
@@ -125,18 +142,98 @@ async fn document_into_response_sets_html_content_type() -> Result<(), anyhow::E
         "<!doctype html><html><body><span>hello</span></body></html>"
     );
 
+    #[derive(Element)]
+    #[el(html, doctype, lang = "en")]
+    struct DirectPage {
+        #[el(body)]
+        text: &'static str,
+    }
+
+    let (parts, body) = DirectPage { text: "hi" }.into_response().into_parts();
+    assert_eq!(parts.status, StatusCode::OK);
+    assert_eq!(
+        String::from_utf8(axum::body::to_bytes(body, usize::MAX).await?.to_vec())?,
+        r#"<!doctype html><html lang="en"><body>hi</body></html>"#
+    );
+
     Ok(())
 }
 
 #[tokio::test]
-async fn sse_events_and_stream_into_response() -> Result<(), anyhow::Error> {
+async fn view_and_bare_layout_switch_between_document_and_datastar_sse() -> Result<(), anyhow::Error>
+{
+    let full_req = Request::builder().uri("/").body(Body::empty())?;
+    let (mut parts, _) = full_req.into_parts();
+    let view = View::<BareLayout>::from_request_parts(&mut parts, &()).await?;
+    assert_eq!(view.kind, RequestKind::Document);
+    let (res_parts, res_body) = view.page("Home", span((), "hi")).into_response().into_parts();
+    assert_eq!(
+        res_parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("text/html; charset=utf-8")
+    );
+    let html_str = String::from_utf8(axum::body::to_bytes(res_body, usize::MAX).await?.to_vec())?;
+    assert!(html_str.contains("<title>Home</title>"));
+    assert!(html_str.contains(r#"<main id="app"><span>hi</span></main>"#));
+
+    let ds_req = DatastarGet(SearchUrl).request()?;
+    let (mut parts, _) = ds_req.into_parts();
+    let view = View::<BareLayout>::from_request_parts(&mut parts, &()).await?;
+    assert_eq!(view.kind, RequestKind::Datastar);
+    let (res_parts, res_body) = view.page("Home", span((), "hi")).into_response().into_parts();
+    assert_eq!(
+        res_parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("text/event-stream")
+    );
+    let sse = String::from_utf8(axum::body::to_bytes(res_body, usize::MAX).await?.to_vec())?;
+    let transcript: SseTranscript = sse.parse()?;
+    let patches = transcript.patches();
+    assert_eq!(patches.len(), 2);
+    assert_eq!(patches[0].selector.as_deref(), Some("title"));
+    assert_eq!(patches[0].mode, PatchMode::Inner);
+    assert_eq!(patches[0].elements, "Home");
+    assert_eq!(patches[1].selector.as_deref(), Some("#app"));
+    assert_eq!(patches[1].mode, PatchMode::Inner);
+    assert_eq!(patches[1].elements, "<span>hi</span>");
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn endpoint_router_and_route_params_extraction() -> Result<(), anyhow::Error> {
+    async fn show_user(RouteParams(UserUrl { user_id, tab }): RouteParams<UserUrl>) -> String {
+        format!("{user_id}:{}", tab.unwrap_or_default())
+    }
+
+    let app = axum::Router::new().merge(Endpoint::<UserUrl>::router(show_user));
+    let response = tower::ServiceExt::oneshot(
+        app,
+        Request::builder()
+            .uri("/users/99?tab=posts")
+            .body(Body::empty())?,
+    )
+    .await?;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
+    assert_eq!(String::from_utf8(body.to_vec())?, "99:posts");
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn async_sse_watch_sse_and_broadcast_sse() -> Result<(), anyhow::Error> {
     #[derive(Signals)]
     struct TickSignals {
         tick: u32,
     }
 
     let batch = SseEvents((
-        PatchSignals::from_entries(vec![TickSignals::TICK.entry(1)?]),
+        PatchSignals::new((TickSignals::TICK, 1)),
         PatchElements::new(span((), "one")),
     ));
     let (parts, body) = batch.into_response().into_parts();
@@ -149,34 +246,43 @@ async fn sse_events_and_stream_into_response() -> Result<(), anyhow::Error> {
         Some("text/event-stream")
     );
     let batch_text = String::from_utf8(axum::body::to_bytes(body, usize::MAX).await?.to_vec())?;
-    assert!(batch_text.contains("event: datastar-patch-signals"));
-    assert!(batch_text.contains("event: datastar-patch-elements"));
+    let transcript: SseTranscript = batch_text.parse()?;
+    assert_eq!(transcript.signal(TickSignals::TICK)?, 1);
+    assert_eq!(transcript.patches()[0].elements, "<span>one</span>");
 
-    let stream = async_stream::stream! {
-        yield PatchElements::new(span((), "first"));
-        yield PatchElements::new(span((), "second"));
-    };
-    let (parts, body) = SseStream::new(stream).into_response().into_parts();
+    // Heterogeneous events in one AsyncSse stream with borrowed text.
+    let async_sse = AsyncSse::new(async |sink: SseSink| {
+        sink.send(PatchSignals::new((TickSignals::TICK, 1))).await?;
+        let text = String::from("hello");
+        sink.send(PatchElements::new(span((), &text))).await?;
+        Ok(())
+    });
+    let (parts, body) = async_sse.into_response().into_parts();
     assert_eq!(parts.status, StatusCode::OK);
-    assert_eq!(
-        parts
-            .headers
-            .get(header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok()),
-        Some("text/event-stream")
-    );
-    assert_eq!(
-        parts
-            .headers
-            .get(header::CACHE_CONTROL)
-            .and_then(|v| v.to_str().ok()),
-        Some("no-cache")
-    );
     let streamed = String::from_utf8(axum::body::to_bytes(body, usize::MAX).await?.to_vec())?;
-    assert!(streamed.contains("data: elements <span>first</span>"));
-    assert!(streamed.contains("data: elements <span>second</span>"));
+    let transcript: SseTranscript = streamed.parse()?;
+    assert_eq!(transcript.signal(TickSignals::TICK)?, 1);
+    assert_eq!(transcript.patches()[0].elements, "<span>hello</span>");
 
-    assert_eq!(Action::Get("/stream").to_string(), "@get('/stream')");
+    // WatchSse emits initial state + updates until sender drops.
+    let (tx, rx) = tokio::sync::watch::channel(1u32);
+    let watch_resp = WatchSse::new(rx, |n| PatchElements::new(span((), *n))).into_response();
+    tx.send(2)?;
+    drop(tx);
+    let watch_text =
+        String::from_utf8(axum::body::to_bytes(watch_resp.into_body(), usize::MAX).await?.to_vec())?;
+    assert!(watch_text.contains("<span>2</span>"));
+
+    // BroadcastSse streams sent items until sender drops.
+    let (btx, brx) = tokio::sync::broadcast::channel::<&'static str>(8);
+    let bcast_resp = BroadcastSse::new(brx, |msg| PatchElements::new(span((), *msg))).into_response();
+    btx.send("alpha")?;
+    btx.send("beta")?;
+    drop(btx);
+    let bcast_text =
+        String::from_utf8(axum::body::to_bytes(bcast_resp.into_body(), usize::MAX).await?.to_vec())?;
+    assert!(bcast_text.contains("<span>alpha</span>"));
+    assert!(bcast_text.contains("<span>beta</span>"));
 
     Ok(())
 }

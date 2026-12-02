@@ -5,6 +5,8 @@ use axum::response::{IntoResponse, Response};
 use std::fmt::{self, Display};
 
 use crate::html::{Attrs, Html, Raw};
+#[cfg(feature = "axum")]
+use crate::html::Rendered;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct El<A, C> {
@@ -20,6 +22,10 @@ impl<A: Attrs, C: Html> Html for El<A, C> {
         write!(f, ">")?;
         self.children.write_html(f)?;
         write!(f, "</{}>", self.tag)
+    }
+
+    fn size_hint(&self) -> usize {
+        self.tag.len() * 2 + 5 + self.children.size_hint()
     }
 }
 
@@ -41,6 +47,10 @@ impl<A: Attrs> Html for VoidEl<A> {
         self.attrs.write_attrs(f)?;
         write!(f, ">")
     }
+
+    fn size_hint(&self) -> usize {
+        self.tag.len() + 2
+    }
 }
 
 impl<A: Attrs> Display for VoidEl<A> {
@@ -56,7 +66,7 @@ pub struct Document<T> {
 }
 
 impl<T: Html> Document<T> {
-    pub fn new(html: T) -> Self {
+    pub const fn new(html: T) -> Self {
         Self {
             doctype: "<!doctype html>",
             html,
@@ -69,6 +79,10 @@ impl<T: Html> Html for Document<T> {
         Raw(self.doctype).write_html(f)?;
         self.html.write_html(f)
     }
+
+    fn size_hint(&self) -> usize {
+        self.doctype.len() + self.html.size_hint()
+    }
 }
 
 impl<T: Html> Display for Document<T> {
@@ -80,13 +94,19 @@ impl<T: Html> Display for Document<T> {
 #[cfg(feature = "axum")]
 impl<T: Html> IntoResponse for Document<T> {
     fn into_response(self) -> Response {
-        (
-            StatusCode::OK,
-            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-            self.to_string(),
-        )
-            .into_response()
+        html_response(&self)
     }
+}
+
+#[cfg(feature = "axum")]
+#[doc(hidden)]
+pub fn html_response<T: Html>(html: &T) -> Response {
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        Rendered(html).string(),
+    )
+        .into_response()
 }
 
 pub fn el<A: Attrs, C: Html>(tag: &'static str, attrs: A, children: C) -> El<A, C> {
@@ -209,7 +229,26 @@ define_elements!(
     audio => "audio",
     picture => "picture",
     canvas => "canvas",
+    // SVG elements
     svg => "svg",
+    g => "g",
+    path => "path",
+    circle => "circle",
+    rect => "rect",
+    line => "line",
+    polyline => "polyline",
+    polygon => "polygon",
+    ellipse => "ellipse",
+    defs => "defs",
+    use_ => "use",
+    text => "text",
+    tspan => "tspan",
+    clip_path => "clipPath",
+    mask => "mask",
+    linear_gradient => "linearGradient",
+    radial_gradient => "radialGradient",
+    stop => "stop",
+    symbol => "symbol",
 );
 
 define_void_elements!(

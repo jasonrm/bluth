@@ -1,28 +1,31 @@
 use std::time::Duration;
 
 use axum::response::IntoResponse;
-use bluth::attr::Attr;
 use bluth::datastar::{
-    Action, On, PatchElements, PatchMode, PatchSignals, SseEvent, SseEvents, Target, bind,
-    indicator, signals_of,
+    Event, On, PatchElements, PatchMode, PatchSignals, SseEvent, SseEvents, Target, bind, indicator,
 };
-use bluth::{Element, Signal, SignalMap, Signals, define_url};
+use bluth::{Element, Route, Signal, Signals};
 
-define_url!(SearchUrl, "/search");
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
+#[route(POST "/search")]
+pub struct SearchUrl;
 
-pub const SEARCH_RESULTS: Target = Target("search-results");
+pub const SEARCH_RESULTS: Target<SearchResults> = Target::new("search-results");
 
 const ITEMS: &[&str] = &[
     "Html",
     "Attrs",
     "Signals",
     "Target",
+    "Route",
     "PatchElements",
     "PatchSignals",
+    "RemoveElements",
     "SseEvents",
-    "SseStream",
+    "AsyncSse",
     "OnInterval",
-    "define_url",
+    "Deferred",
+    "View",
 ];
 
 #[derive(Debug, Default, Signals)]
@@ -32,8 +35,8 @@ pub struct SearchSignals {
 }
 
 #[derive(Element)]
-#[element(input)]
-#[attr(
+#[el(
+    input,
     type = "text",
     placeholder = "Search the API…",
     class = "flex-1 rounded bg-gray-800 px-3 py-2 text-white",
@@ -41,77 +44,60 @@ pub struct SearchSignals {
     indicator(SearchSignals::IS_LOADING),
     On {
         debounce: Some(Duration::from_millis(200)),
-        ..On::new("input", Action::Post(SearchUrl))
+        ..On::new(Event::Input, SearchUrl)
     },
 )]
 pub struct SearchInput;
 
 #[derive(Element)]
-#[element(form)]
-#[attr(class = "flex gap-2")]
+#[el(
+    form,
+    class = "flex gap-2",
+    On { prevent: true, ..On::new(Event::Submit, SearchUrl) }
+)]
 pub struct SearchForm {
-    #[attr]
-    pub signals: Attr<SignalMap>,
-    #[attr]
-    pub on_submit: On<Action<SearchUrl>>,
-    #[element]
+    #[attr(signals)]
+    #[default(SearchSignals::default())]
+    pub signals: SearchSignals,
+    #[el]
+    #[default(SearchInput)]
     pub input: SearchInput,
-    #[element(button)]
-    #[attr(type = "submit", class = "rounded bg-green-700 px-3 py-2 text-white")]
+    #[el(button, type = "submit", class = "rounded bg-green-700 px-3 py-2 text-white")]
+    #[default("Search")]
     pub submit: &'static str,
 }
 
 #[derive(Element)]
-#[element(li)]
-pub struct SearchHit(#[element] pub &'static str);
+#[el(li)]
+pub struct SearchHit(pub &'static str);
 
 #[derive(Element)]
 pub enum SearchResults {
-    Empty(#[element] &'static str),
-    #[element(ul)]
-    #[attr(class = "list-disc pl-5")]
-    Matches(#[element] Vec<SearchHit>),
+    Empty(&'static str),
+    #[el(ul, class = "list-disc pl-5")]
+    Matches(Vec<SearchHit>),
 }
 
 #[derive(Element)]
-#[element(section)]
-#[attr(class = "mb-8 p-6 bg-gray-900 rounded-lg")]
+#[el(section, class = "mb-8 p-6 bg-gray-900 rounded-lg")]
 pub struct SearchSection {
-    #[element(h2)]
-    #[attr(class = "text-xl font-semibold text-white mb-3")]
+    #[el(h2, class = "text-xl font-semibold text-white mb-3")]
+    #[default("Search")]
     pub heading: &'static str,
-    #[element(p)]
-    #[attr(class = "text-gray-400 mb-3")]
+    #[el(p, class = "text-gray-400 mb-3")]
+    #[default("Bind a Signal, POST it, patch the results. That is the Datastar loop.")]
     pub description: &'static str,
-    #[element]
+    #[el]
+    #[default(SearchForm::new())]
     pub form: SearchForm,
-    #[element(div)]
-    #[attr(SEARCH_RESULTS.id(), class = "mt-4 text-gray-200")]
+    #[el(div, SEARCH_RESULTS, class = "mt-4 text-gray-200")]
     pub results: SearchResults,
-}
-
-pub fn search_section() -> SearchSection {
-    let initial = SearchSignals::default();
-    SearchSection {
-        heading: "Search",
-        description: "Bind a Signal, POST it, patch the results. That is the Datastar loop.",
-        form: SearchForm {
-            signals: signals_of(&initial).expect("serialize initial search signals"),
-            on_submit: On {
-                prevent: true,
-                ..On::new("submit", Action::Post(SearchUrl))
-            },
-            input: SearchInput,
-            submit: "Search",
-        },
-        results: Search::results(""),
-    }
 }
 
 pub struct Search;
 
 impl Search {
-    fn results(query: &str) -> SearchResults {
+    pub fn results(query: &str) -> SearchResults {
         let needle = query.trim().to_lowercase();
         let hits: Vec<SearchHit> = ITEMS
             .iter()
@@ -128,15 +114,10 @@ impl Search {
     }
 
     pub fn reply(query: &str) -> SseEvents<impl SseEvent + use<>> {
-        let signals = PatchSignals::from_entries(vec![
-            SearchSignals::IS_LOADING
-                .entry(false)
-                .expect("serialize loading signal"),
-        ]);
+        let signals = PatchSignals::new((SearchSignals::IS_LOADING, false));
         let elements = PatchElements {
-            selector: Some(SEARCH_RESULTS.selector()),
             mode: PatchMode::Inner,
-            ..PatchElements::new(Self::results(query))
+            ..PatchElements::at(SEARCH_RESULTS, Self::results(query))
         };
         SseEvents((signals, elements))
     }
@@ -151,55 +132,58 @@ impl Search {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::body::Body;
-    use axum::extract::{FromRequest, Request};
-    use axum::http::{Method, header};
-    use bluth::Rendered;
+    use axum::extract::FromRequest;
+    use bluth::testing::{DatastarPost, SseTranscript};
 
     #[test]
     fn empty_query_lists_the_library() {
-        let html = Rendered(Search::results("")).to_string();
+        let html = Search::results("").to_string();
         assert!(html.contains("<ul"));
         assert!(html.contains("PatchElements"));
-        assert!(html.contains("OnInterval"));
+        assert!(html.contains("AsyncSse"));
     }
 
     #[test]
     fn unknown_query_renders_fallback() {
-        let html = Rendered(Search::results("zzzz")).to_string();
-        assert_eq!(html, "No matches");
+        assert_eq!(Search::results("zzzz").to_string(), "No matches");
     }
 
     #[test]
     fn reply_is_inner_patch_and_signals() {
         let sse = Search::reply("patch").to_string();
-        assert!(sse.contains("event: datastar-patch-signals"));
-        assert!(sse.contains("event: datastar-patch-elements"));
-        assert!(sse.contains("data: selector #search-results\n"));
-        assert!(sse.contains("data: mode inner\n"));
-        assert!(sse.contains("data: elements <ul"));
-        assert!(sse.contains("PatchElements"));
-        assert!(!sse.contains("OnInterval"));
+        let transcript: SseTranscript = sse.parse().expect("parse sse");
+        assert!(!transcript.signal(SearchSignals::IS_LOADING).expect("flag"));
+        let patch = transcript.patches()[0];
+        assert_eq!(patch.selector.as_deref(), Some("#search-results"));
+        assert_eq!(patch.mode, PatchMode::Inner);
+        assert!(patch.elements.contains("PatchElements"));
+        assert!(!patch.elements.contains("OnInterval"));
     }
 
     #[tokio::test]
     async fn post_reads_datastar_signals() {
-        let request = Request::builder()
-            .method(Method::POST)
-            .uri(SearchUrl::PATTERN)
-            .header(header::CONTENT_TYPE, "application/json")
-            .header("Datastar-Request", "true")
-            .body(Body::from(r#"{"searchQuery":"signal","isLoading":true}"#))
-            .expect("request");
+        let request = DatastarPost {
+            route: SearchUrl,
+            signals: SearchSignals {
+                search_query: "signal".into(),
+                is_loading: true,
+            },
+        }
+        .request()
+        .expect("request");
 
         let Signal(signals) = Signal::<SearchSignals>::from_request(request, &())
             .await
             .expect("signals");
-        let sse = Search::reply(&signals.search_query).to_string();
-        assert!(sse.contains("data: selector #search-results\n"));
-        assert!(sse.contains("data: mode inner\n"));
-        assert!(sse.contains("Signals"));
-        assert!(sse.contains("PatchSignals"));
-        assert!(!sse.contains("OnInterval"));
+        let transcript: SseTranscript = Search::reply(&signals.search_query)
+            .to_string()
+            .parse()
+            .expect("transcript");
+        let patch = transcript.patches()[0];
+        assert_eq!(patch.selector.as_deref(), Some("#search-results"));
+        assert_eq!(patch.mode, PatchMode::Inner);
+        assert!(patch.elements.contains("Signals"));
+        assert!(patch.elements.contains("PatchSignals"));
+        assert!(!patch.elements.contains("OnInterval"));
     }
 }

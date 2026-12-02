@@ -1,71 +1,110 @@
-Derives [`Html`] and [`core::fmt::Display`] for typed HTML struct and enum components.
+Derives [`Html`] and [`core::fmt::Display`] for typed HTML and SVG struct and enum components.
 
 ```rust
 #[derive(bluth::Element)]
-#[element(li)]
-#[attr(class = "item")]
-struct Item { #[element(span)] text: &'static str }
-assert_eq!(Item { text: "a < b" }.to_string(), r#"<li class="item"><span>a &lt; b</span></li>"#);
+#[el(li, class = "item")]
+struct Item {
+    #[el(span)]
+    text: &'static str,
+}
+assert_eq!(
+    Item { text: "a < b" }.to_string(),
+    r#"<li class="item"><span>a &lt; b</span></li>"#
+);
 ```
 
 Compile-time contracts:
+
+Named field missing explicit role:
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad { x: String }
+#[derive(bluth::Element)] #[el(div)] struct Bad { x: String }
+```
+Unknown HTML tag:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(dv)] struct Bad;
+```
+Invalid custom element names:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(custom = "nohyphen")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad(String);
+#[derive(bluth::Element)] #[el(custom = "Bad-Case")] struct Bad;
+```
+Void element with children (struct or stacked):
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(input)] struct Bad { #[el] x: String }
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] enum Bad { A(String) }
+#[derive(bluth::Element)] #[el(div)] struct Bad { #[el(input)] x: String }
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(dv)] struct Bad;
+#[derive(bluth::Element)] #[el(div)] struct Bad { #[el(input)] #[el(span)] x: () }
+```
+Unknown attribute and per-tag HTML5 contracts:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(div, clas = "x")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(custom = "nohyphen")] struct Bad;
+#[derive(bluth::Element)] #[el(a, herf = "/")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(custom = "Bad-Case")] struct Bad;
+#[derive(bluth::Element)] #[el(div, href = "/")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(input)] struct Bad { #[element] x: String }
+#[derive(bluth::Element)] #[el(a, disabled = true)] struct Bad;
+```
+Invalid attribute literal values:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(button, type = "submt")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad { #[element(input)] x: String }
+#[derive(bluth::Element)] #[el(input, type = "emial")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] #[attr(clas = "x")] struct Bad;
+#[derive(bluth::Element)] #[el(form, method = "pst")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(a)] #[attr(herf = "/")] struct Bad;
+#[derive(bluth::Element)] #[el(img, loading = "lazzy")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(button)] #[attr(data-on:click = "@get('/x')")] struct Bad;
+#[derive(bluth::Element)] #[el(a, target = "_blnak")] struct Bad;
+```
+Raw Datastar attributes rejected:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(button, data-on:click = "@get('/x')")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(input)] #[attr(data-bind = "foo")] struct Bad;
+#[derive(bluth::Element)] #[el(input, data-bind = "foo")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(form)] #[attr(data-signals = "{}")] struct Bad;
+#[derive(bluth::Element)] #[el(form, data-signals = "{}")] struct Bad;
+```
+Boolean attribute contracts:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(button, disabled = "false")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(button)] #[attr(disabled = "false")] struct Bad;
+#[derive(bluth::Element)] #[el(button)] struct Bad { #[attr(disabled)] d: String }
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(button)] struct Bad { #[attr(disabled)] d: String }
+#[derive(bluth::Element)] #[el(button, disabled)] struct Bad;
+```
+Duplicate attributes:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(a, href = "/a", href = "/b")] struct Bad;
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(button)] #[attr(disabled)] struct Bad;
+#[derive(bluth::Element)] #[el(a, href = "/a")] struct Bad { #[attr(href)] h: &'static str }
 ```
+Legacy `#[attr(name?)]` rejected cleanly:
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad { #[element(button)] #[attr(disabled)] b: &'static str }
+#[derive(bluth::Element)] #[el(a)] struct Bad { #[attr(title?)] t: Option<&'static str> }
 ```
+`doctype` only allowed on `html`:
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(a)] #[attr(href = "/a", href = "/b")] struct Bad;
+#[derive(bluth::Element)] #[el(div, doctype)] struct Bad;
 ```
-```rust,compile_fail
-#[derive(bluth::Element)] #[element(a)] #[attr(href = "/a")] struct Bad { #[attr(href)] h: &'static str }
-```
+Attribute without tag:
 ```rust,compile_fail
 #[derive(bluth::Element)] #[attr(class = "x")] struct Bad;
 ```
@@ -75,28 +114,34 @@ Compile-time contracts:
 ```rust,compile_fail
 #[derive(bluth::Element)] struct Bad { #[attr] a: () }
 ```
+`#[data]` contracts:
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad { #[element] #[attr(class = "x")] x: &'static str }
-```
-```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] #[attr(id = text)] struct Bad { #[element] text: &'static str }
+#[derive(bluth::Element)] #[el(div, id = text)] struct Bad { #[el] text: &'static str }
 ```
 ```rust,compile_fail
 #![deny(unused_variables)]
-#[derive(bluth::Element)] #[element(div)] struct Bad { #[data] unused: u32 }
+#[derive(bluth::Element)] #[el(div)] struct Bad { #[data] unused: u32 }
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad(#[data] u32);
+#[derive(bluth::Element)] #[el(div)] struct Bad(#[data] u32);
 ```
 ```rust,compile_fail
-#[derive(bluth::Element)] enum Bad { A(#[data] u32) }
+#[derive(bluth::Element)] #[el(div)] struct Bad { #[data] #[el] x: u32 }
 ```
+Duplicate item `#[el(...)]` and unions rejected:
 ```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] struct Bad { #[data] #[element] x: u32 }
-```
-```rust,compile_fail
-#[derive(bluth::Element)] #[element(div)] #[element(span)] struct Bad;
+#[derive(bluth::Element)] #[el(div)] #[el(span)] struct Bad;
 ```
 ```rust,compile_fail
 #[derive(bluth::Element)] union Bad { a: u32 }
+```
+`#[derive(Route)]` contracts:
+```rust,compile_fail
+#[derive(bluth::Route)] #[route(GET "/users/{id}")] struct Bad;
+```
+```rust,compile_fail
+#[derive(bluth::Route)] #[route(GET "/users")] struct Bad { id: u32 }
+```
+```rust,compile_fail
+#[derive(bluth::Route)] #[route(BREW "/coffee")] struct Bad;
 ```

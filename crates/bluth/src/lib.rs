@@ -2,6 +2,7 @@ extern crate self as bluth;
 
 #[doc = include_str!("element.md")]
 pub use bluth_macros::Element;
+pub use bluth_macros::Route;
 pub use bluth_macros::Signals;
 
 pub mod attr;
@@ -9,30 +10,70 @@ pub mod datastar;
 pub mod el;
 pub mod error;
 pub mod html;
+pub mod route;
 pub mod signal;
+pub mod testing;
 
 #[cfg(feature = "axum")]
 pub mod request;
 
-pub use attr::{ClassTokens, Classes, classes};
+pub use attr::{AttrValue, BoolAttrValue, ClassList, ClassTokens, Classes, classes};
 pub use datastar as ds;
 pub use el::{Document, El, VoidEl};
 pub use error::Error;
-pub use html::{Attrs, Each, Either, Formatted, Html, MapOr, Raw, Rendered, Text, each, formatted};
-pub use signal::{SignalEntry, SignalKey, SignalMap, SignalRef, Signals};
+pub use html::{AllocatedHtml, Attrs, Each, Either, Html, LazyEach, MapOr, Raw, Rendered, Text, each, each_iter};
+pub use route::{FromRouteParts, HttpMethod, MethodRoute, Route};
+pub use signal::{
+    And, Assign, Empty, Equal, GreaterThan, LessThan, Not, NotEmpty, NotEqual, RawExpr,
+    SignalEntry, SignalExpr, SignalJson, SignalJsonRef, SignalKey, SignalMap, SignalPatch,
+    SignalRef, SignalValue, Signals,
+};
 
 #[cfg(feature = "axum")]
-pub use request::Signal;
+pub use request::{BareLayout, Layout, Page, RequestKind, Signal, View};
+#[cfg(feature = "axum")]
+pub use route::{Endpoint, RouteParams};
+
+#[cfg(feature = "axum")]
+#[macro_export]
+#[doc(hidden)]
+macro_rules! __impl_document_response {
+    (
+        impl_generics = [ $($impl_generics:tt)* ],
+        name = $name:ident,
+        ty_generics = [ $($ty_generics:tt)* ],
+        where_clause = [ $($where_clause:tt)* ],
+    ) => {
+        impl $($impl_generics)* $crate::__private::axum::response::IntoResponse for $name $($ty_generics)* $($where_clause)* {
+            fn into_response(self) -> $crate::__private::axum::response::Response {
+                $crate::el::html_response(&self)
+            }
+        }
+    };
+}
+
+#[cfg(not(feature = "axum"))]
+#[macro_export]
+#[doc(hidden)]
+macro_rules! __impl_document_response {
+    ($($tt:tt)*) => {};
+}
 
 #[doc(hidden)]
 pub mod __private {
     use std::fmt;
 
-    use crate::attr::{ClassTokens, ClassWriter};
+    #[cfg(feature = "axum")]
+    pub use axum;
+    pub use serde;
+    pub use serde_json;
+
+    use crate::attr::{ClassList, ClassTokens};
     use crate::html::{Attrs, Html};
 
     pub struct InlineHtml<F>(pub F);
 
+    #[diagnostic::do_not_recommend]
     impl<F: Fn(&mut fmt::Formatter<'_>) -> fmt::Result> Html for InlineHtml<F> {
         fn write_html(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             (self.0)(f)
@@ -41,6 +82,7 @@ pub mod __private {
 
     pub struct InlineAttrs<F>(pub F);
 
+    #[diagnostic::do_not_recommend]
     impl<F: Fn(&mut fmt::Formatter<'_>) -> fmt::Result> Attrs for InlineAttrs<F> {
         fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
             (self.0)(f)
@@ -49,70 +91,14 @@ pub mod __private {
 
     pub struct InlineClassTokens<F>(pub F);
 
-    impl<F: Fn(&mut ClassWriter<'_, '_>) -> fmt::Result> ClassTokens for InlineClassTokens<F> {
-        fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-            (self.0)(w)
+    #[diagnostic::do_not_recommend]
+    impl<F: Fn(&mut ClassList<'_, '_>) -> fmt::Result> ClassTokens for InlineClassTokens<F> {
+        fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+            (self.0)(list)
         }
     }
 
     pub const fn assert_unit(_: &()) {}
-}
-
-#[doc(hidden)]
-pub fn encode_path_segment(segment: &str) -> std::borrow::Cow<'_, str> {
-    urlencoding::encode(segment)
-}
-
-#[macro_export]
-macro_rules! define_url {
-    ($name:ident, $prefix:literal $(,)?) => {
-        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-        pub struct $name;
-
-        impl $name {
-            pub const PATTERN: &'static str = $prefix;
-
-            pub fn path(&self) -> String {
-                String::from($prefix)
-            }
-        }
-
-        impl ::core::fmt::Display for $name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                f.write_str($prefix)
-            }
-        }
-    };
-    ($name:ident, $prefix:literal, $($param:ident: $ty:ty),+ $(,)?) => {
-        #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-        pub struct $name {
-            $(pub $param: $ty),+
-        }
-
-        impl $name {
-            pub const PATTERN: &'static str = concat!($prefix, $("/{", stringify!($param), "}"),+);
-
-            pub fn new($($param: $ty),+) -> Self {
-                Self { $($param),+ }
-            }
-
-            pub fn path(&self) -> String {
-                self.to_string()
-            }
-        }
-
-        impl ::core::fmt::Display for $name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                f.write_str($prefix)?;
-                $(
-                    f.write_str("/")?;
-                    let raw = self.$param.to_string();
-                    f.write_str(&$crate::encode_path_segment(&raw))?;
-                )+
-                Ok(())
-            }
-        }
-    };
 }
 
 #[cfg(test)]

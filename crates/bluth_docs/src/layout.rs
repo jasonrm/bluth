@@ -1,68 +1,92 @@
+use std::convert::Infallible;
+
+use axum::extract::FromRequestParts;
+use axum::http::request::Parts;
+use bluth::datastar::Target;
+use bluth::{Element, Html, Layout};
+
 use crate::assets::Asset;
 use crate::catalog::CatalogUrl;
-use bluth::attr::{async_, charset, class, content, href, id, kind, lang, name, rel, src};
-use bluth::el::{body, head, html, link, meta, script, title};
-use bluth::{Document, Element, Html};
+use crate::pages::HomeUrl;
 
 #[derive(Element)]
-#[element(a)]
+#[el(a)]
 pub struct NavLink<H> {
     #[attr(href)]
     pub href: H,
     #[attr(class)]
+    #[default("underline hover:text-white")]
     pub class: &'static str,
-    #[element]
+    #[el]
     pub label: &'static str,
 }
 
 #[derive(Element)]
-#[element(nav)]
-#[attr(class = "mb-8 flex gap-4 text-gray-400")]
+#[el(nav, class = "mb-8 flex gap-4 text-gray-400")]
 pub struct SiteNav {
-    #[element]
-    pub home: NavLink<&'static str>,
-    #[element]
+    #[el]
+    #[default(NavLink::new(HomeUrl, "Home"))]
+    pub home: NavLink<HomeUrl>,
+    #[el]
+    #[default(NavLink::new(CatalogUrl, "Catalog"))]
     pub catalog: NavLink<CatalogUrl>,
 }
 
-pub fn site_nav() -> SiteNav {
-    SiteNav {
-        home: NavLink {
-            href: "/",
-            class: "underline hover:text-white",
-            label: "Home",
-        },
-        catalog: NavLink {
-            href: CatalogUrl,
-            class: "underline hover:text-white",
-            label: "Catalog",
-        },
+#[derive(Element)]
+#[el(html, lang = "en")]
+pub struct AppDocument<P> {
+    #[el(head)]
+    pub head: AppHead,
+    #[el(body, class = "bg-gray-950 text-gray-100 min-h-screen")]
+    #[el(main, AppLayout::TARGET, class = "max-w-3xl mx-auto px-6 py-12")]
+    pub body: P,
+}
+
+#[derive(Element)]
+pub struct AppHead {
+    #[data]
+    pub styles_url: &'static str,
+    #[data]
+    pub datastar_url: &'static str,
+    #[el(meta, charset = "utf-8")]
+    pub charset: (),
+    #[el(meta, name = "viewport", content = "width=device-width,initial-scale=1")]
+    pub viewport: (),
+    #[el(title)]
+    pub title: String,
+    #[el(link, rel = "stylesheet", id = "stylesheet", href = styles_url)]
+    pub stylesheet: (),
+    #[el(script, src = datastar_url, type = "module")]
+    pub datastar: (),
+}
+
+pub struct AppLayout {
+    pub datastar: Asset,
+    pub styles: Asset,
+}
+
+impl Layout for AppLayout {
+    const TARGET: Target = Target::new("app");
+    type Document<P: Html> = AppDocument<P>;
+
+    fn document<P: Html>(self, title: String, body: P) -> Self::Document<P> {
+        AppDocument {
+            head: AppHead::new(self.styles.url, self.datastar.url, title),
+            body,
+        }
     }
 }
 
-pub fn document<T: Html>(
-    page_title: &str,
-    page: T,
-    datastar: Asset,
-    styles: Asset,
-) -> Document<impl Html> {
-    Document::new(html(
-        lang("en"),
-        (
-            head(
-                (),
-                (
-                    meta(charset("utf-8")),
-                    meta((
-                        name("viewport"),
-                        content("width=device-width,initial-scale=1"),
-                    )),
-                    title((), page_title.to_owned()),
-                    link((rel("stylesheet"), id("stylesheet"), href(styles.url))),
-                    script((src(datastar.url), async_(false), kind("module")), ()),
-                ),
-            ),
-            body(class("bg-gray-950 text-gray-100 min-h-screen"), page),
-        ),
-    ))
+impl<S> FromRequestParts<S> for AppLayout
+where
+    S: Send + Sync,
+{
+    type Rejection = Infallible;
+
+    async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Self {
+            datastar: Asset::datastar(),
+            styles: Asset::styles(),
+        })
+    }
 }

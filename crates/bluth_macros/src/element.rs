@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
@@ -6,48 +6,315 @@ use syn::ext::IdentExt;
 use syn::parse::{ParseStream, discouraged::Speculative};
 use syn::spanned::Spanned;
 use syn::{
-    Attribute, Data, DeriveInput, Expr, Fields, GenericArgument, GenericParam, Ident, LitInt,
+    Attribute, Data, DeriveInput, Expr, Fields, GenericArgument, GenericParam, Ident, Lit, LitInt,
     LitStr, Meta, PathArguments, Token, Type, WherePredicate, parse_quote,
 };
 
-const VOID_TAGS: &str = "area base br col embed hr img input link meta source track wbr";
+const VOID_TAGS: &[&str] = &[
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
+    "wbr",
+];
 
-const VALUE_ATTRS: &str = "\
-id href src name value placeholder rel charset content lang datetime action method target alt \
-title role style property tabindex width height rows cols min max step pattern autocomplete \
-inputmode enctype integrity crossorigin loading accept colspan rowspan dir download form \
-maxlength minlength media popover popovertarget referrerpolicy scope size sizes slot spellcheck \
-srcset start wrap";
+const HTML_TAGS: &[&str] = &[
+    "html", "head", "body", "title", "script", "style", "noscript", "main", "header", "footer",
+    "nav", "section", "article", "aside", "div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6",
+    "ul", "ol", "li", "dl", "dt", "dd", "a", "button", "form", "fieldset", "legend", "label",
+    "select", "optgroup", "option", "textarea", "output", "progress", "meter", "table", "caption",
+    "colgroup", "thead", "tbody", "tfoot", "tr", "th", "td", "pre", "code", "blockquote", "figure",
+    "figcaption", "strong", "em", "b", "i", "u", "s", "small", "mark", "sub", "sup", "time",
+    "abbr", "cite", "kbd", "samp", "var", "dialog", "details", "summary", "menu", "template",
+    "slot", "iframe", "video", "audio", "picture", "canvas",
+];
 
-const BOOL_ATTRS: &str = "\
-disabled checked selected required readonly multiple hidden open autofocus defer novalidate \
-allowfullscreen autoplay controls default formnovalidate inert ismap muted nomodule playsinline \
-reversed";
+const SVG_TAGS: &[&str] = &[
+    "svg",
+    "g",
+    "path",
+    "circle",
+    "rect",
+    "line",
+    "polyline",
+    "polygon",
+    "ellipse",
+    "defs",
+    "use",
+    "text",
+    "tspan",
+    "clipPath",
+    "mask",
+    "linearGradient",
+    "radialGradient",
+    "stop",
+    "symbol",
+];
 
-const DATASTAR_EXACT: &str = "\
-data-signals=signals data-bind=bind data-indicator=indicator data-init=init data-text=text \
-data-show=show data-effect=effect data-ignore=ignore data-ignore-morph=ignore_morph \
-data-preserve-attr=preserve_attr";
+const GLOBAL_VALUE_ATTRS: &[&str] = &[
+    "id",
+    "class",
+    "title",
+    "role",
+    "style",
+    "lang",
+    "dir",
+    "tabindex",
+    "slot",
+    "popover",
+    "spellcheck",
+    "inputmode",
+];
 
-const DATASTAR_PREFIX: &str = "\
-data-on:=On data-on-interval=on_interval data-signals:=signals data-bind:=bind \
-data-indicator:=indicator data-init:=init data-class:=class_when data-computed:=computed";
+const GLOBAL_BOOL_ATTRS: &[&str] = &["hidden", "autofocus", "inert"];
+
+const SVG_ATTRS: &[&str] = &[
+    "viewBox",
+    "xmlns",
+    "width",
+    "height",
+    "d",
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "cx",
+    "cy",
+    "r",
+    "rx",
+    "ry",
+    "x",
+    "y",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "points",
+    "transform",
+    "opacity",
+    "preserveAspectRatio",
+    "offset",
+    "stop-color",
+    "stop-opacity",
+    "clip-path",
+    "mask",
+    "fill-rule",
+    "clip-rule",
+    "href",
+];
+
+const ALL_VALUE_ATTRS: &[&str] = &[
+    "id",
+    "class",
+    "href",
+    "src",
+    "name",
+    "value",
+    "placeholder",
+    "rel",
+    "charset",
+    "content",
+    "lang",
+    "datetime",
+    "action",
+    "method",
+    "target",
+    "alt",
+    "title",
+    "role",
+    "style",
+    "property",
+    "http-equiv",
+    "type",
+    "for",
+    "tabindex",
+    "width",
+    "height",
+    "rows",
+    "cols",
+    "min",
+    "max",
+    "step",
+    "pattern",
+    "autocomplete",
+    "inputmode",
+    "enctype",
+    "integrity",
+    "crossorigin",
+    "loading",
+    "accept",
+    "accept-charset",
+    "as",
+    "colspan",
+    "rowspan",
+    "dir",
+    "download",
+    "form",
+    "maxlength",
+    "minlength",
+    "media",
+    "popover",
+    "popovertarget",
+    "referrerpolicy",
+    "scope",
+    "size",
+    "sizes",
+    "slot",
+    "spellcheck",
+    "srcset",
+    "start",
+    "wrap",
+    // SVG
+    "viewBox",
+    "xmlns",
+    "d",
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "cx",
+    "cy",
+    "r",
+    "rx",
+    "ry",
+    "x",
+    "y",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "points",
+    "transform",
+    "opacity",
+    "preserveAspectRatio",
+    "offset",
+    "stop-color",
+    "stop-opacity",
+    "clip-path",
+    "mask",
+    "fill-rule",
+    "clip-rule",
+];
+
+const ALL_BOOL_ATTRS: &[&str] = &[
+    "disabled",
+    "checked",
+    "selected",
+    "required",
+    "readonly",
+    "multiple",
+    "hidden",
+    "open",
+    "autofocus",
+    "async",
+    "defer",
+    "novalidate",
+    "allowfullscreen",
+    "autoplay",
+    "controls",
+    "default",
+    "formnovalidate",
+    "inert",
+    "ismap",
+    "loop",
+    "muted",
+    "nomodule",
+    "playsinline",
+    "reversed",
+];
+
+const DATASTAR_EXACT: &[(&str, &str)] = &[
+    ("data-signals", "signals"),
+    ("data-bind", "bind"),
+    ("data-indicator", "indicator"),
+    ("data-init", "init"),
+    ("data-text", "text"),
+    ("data-show", "show"),
+    ("data-effect", "effect"),
+    ("data-ignore", "ignore"),
+    ("data-ignore-morph", "ignore_morph"),
+    ("data-preserve-attr", "preserve_attr"),
+    ("data-ref", "ref_"),
+];
+
+const DATASTAR_PREFIX: &[(&str, &str)] = &[
+    ("data-on:", "On"),
+    ("data-on-interval", "OnInterval"),
+    ("data-on-intersect", "OnIntersect"),
+    ("data-signals:", "signals"),
+    ("data-bind:", "bind"),
+    ("data-indicator:", "indicator"),
+    ("data-init:", "init"),
+    ("data-class:", "class_when"),
+    ("data-attr:", "attr"),
+    ("data-style:", "style"),
+    ("data-computed:", "computed"),
+];
+
+const INPUT_TYPES: &[&str] = &[
+    "button",
+    "checkbox",
+    "color",
+    "date",
+    "datetime-local",
+    "email",
+    "file",
+    "hidden",
+    "image",
+    "month",
+    "number",
+    "password",
+    "radio",
+    "range",
+    "reset",
+    "search",
+    "submit",
+    "tel",
+    "text",
+    "time",
+    "url",
+    "week",
+];
 
 #[derive(Clone)]
 enum TagSpec {
-    Html(Ident, bool),
-    Custom(String, Span),
+    Html {
+        tag: String,
+        fn_name: &'static str,
+        is_void: bool,
+        is_svg: bool,
+        span: Span,
+    },
+    Custom {
+        name: String,
+        span: Span,
+    },
 }
 
 impl TagSpec {
     fn is_void(&self) -> bool {
-        matches!(self, Self::Html(_, true))
+        matches!(self, Self::Html { is_void: true, .. })
     }
+
+    fn is_html_root(&self) -> bool {
+        matches!(self, Self::Html { tag, .. } if tag == "html")
+    }
+
+    fn tag_name(&self) -> &str {
+        match self {
+            Self::Html { tag, .. } => tag.as_str(),
+            Self::Custom { name, .. } => name.as_str(),
+        }
+    }
+
     fn span(&self) -> Span {
         match self {
-            Self::Html(id, _) => id.span(),
-            Self::Custom(_, s) => *s,
+            Self::Html { span, .. } | Self::Custom { span, .. } => *span,
         }
+    }
+
+    fn size_overhead(&self) -> usize {
+        let len = self.tag_name().len();
+        if self.is_void() { len + 2 } else { len * 2 + 5 }
     }
 }
 
@@ -58,20 +325,37 @@ enum AttrKind {
     Bool(&'static str),
     Aria(String),
     Data(String),
+    Signals,
 }
 
 #[derive(Clone)]
 enum AttrSpec {
-    Named(String, AttrKind, bool, TokenStream, Span),
-    Expr(TokenStream, Span),
+    Named {
+        key: String,
+        kind: AttrKind,
+        expr: TokenStream,
+        lit_str: Option<(String, Span)>,
+        span: Span,
+    },
+    Expr {
+        expr: TokenStream,
+        span: Span,
+    },
 }
 
 impl AttrSpec {
     fn span(&self) -> Span {
         match self {
-            Self::Named(_, _, _, _, s) | Self::Expr(_, s) => *s,
+            Self::Named { span, .. } | Self::Expr { span, .. } => *span,
         }
     }
+}
+
+struct ElAttr {
+    tag: Option<TagSpec>,
+    attrs: Vec<AttrSpec>,
+    doctype: Option<Span>,
+    no_new: Option<Span>,
 }
 
 struct Emit<'a> {
@@ -85,13 +369,30 @@ fn err(span: Span, msg: impl std::fmt::Display) -> syn::Error {
 }
 
 pub fn derive_element_impl(input: &DeriveInput, bluth: &TokenStream) -> syn::Result<TokenStream> {
-    let tag = parse_item_tag(&input.attrs)?;
-    let attrs = parse_attr_list(&input.attrs)?;
-    if tag.is_none() && !attrs.is_empty() {
+    let item_el = parse_item_el(&input.attrs)?;
+    let extra_attrs = parse_bare_attr_list(&input.attrs)?;
+    if !extra_attrs.is_empty() {
         return Err(err(
-            attrs[0].span(),
-            "#[attr(...)] requires #[element(...)]",
+            extra_attrs[0].span(),
+            "#[attr(...)] on a type is replaced in 0.5.0; place attributes inside #[el(tag, ...)]",
         ));
+    }
+
+    let tag = item_el.tag;
+    let attrs = item_el.attrs;
+    let doctype = item_el.doctype;
+    let no_new = item_el.no_new.is_some();
+
+    if let Some(dspan) = doctype
+        && !tag.as_ref().is_some_and(TagSpec::is_html_root)
+    {
+        return Err(err(
+            dspan,
+            "`doctype` can only be used on `#[el(html, doctype, ...)]`",
+        ));
+    }
+    if tag.is_none() && !attrs.is_empty() {
+        return Err(err(attrs[0].span(), "attributes require a tag in #[el(tag, ...)]"));
     }
 
     let params = input
@@ -109,52 +410,101 @@ pub fn derive_element_impl(input: &DeriveInput, bluth: &TokenStream) -> syn::Res
         bounds: Vec::new(),
     };
 
-    let body = match &input.data {
+    let mut new_impl = TokenStream::new();
+    let (body, size_body) = match &input.data {
         Data::Struct(data) => {
-            let (pat, render) = emit.fields(quote!(Self), &data.fields, tag.as_ref(), &attrs)?;
+            if !no_new {
+                new_impl = synthesize_new(input, &data.fields)?;
+            }
+            let (pat, render, size_expr) =
+                emit.fields(quote!(Self), &data.fields, tag.as_ref(), &attrs, false)?;
             if matches!(data.fields, Fields::Unit) {
-                render
+                (render, size_expr)
             } else {
-                quote!(let #pat = self; #render)
+                (
+                    quote!(let #pat = self; #render),
+                    quote!(let #pat = self; #size_expr),
+                )
             }
         }
         Data::Enum(data) => {
-            if tag.is_some() {
-                emit.attrs(&attrs)?;
+            if let Some(t) = &tag {
+                validate_attrs_for_tag(t, &attrs)?;
             }
             if data.variants.is_empty() {
-                quote!(match *self {})
+                (quote!(match *self {}), quote!(match *self {}))
             } else {
                 let mut arms = Vec::with_capacity(data.variants.len());
+                let mut size_arms = Vec::with_capacity(data.variants.len());
                 for v in &data.variants {
                     let vident = &v.ident;
-                    let vtag = parse_item_tag(&v.attrs)?;
-                    let vattrs = parse_attr_list(&v.attrs)?;
+                    let vel = parse_item_el(&v.attrs)?;
+                    if let Some(dspan) = vel.doctype {
+                        return Err(err(dspan, "`doctype` cannot be used on enum variants"));
+                    }
+                    if let Some(nspan) = vel.no_new {
+                        return Err(err(nspan, "`no_new` cannot be used on enum variants"));
+                    }
+                    let v_extra_attrs = parse_bare_attr_list(&v.attrs)?;
                     let path = quote!(Self::#vident);
-                    let (pat, render) = match (&tag, &vtag) {
+
+                    let (pat, render, size_expr) = match (&tag, &vel.tag) {
                         (Some(outer), Some(inner)) => {
+                            if !v_extra_attrs.is_empty() {
+                                return Err(err(
+                                    v_extra_attrs[0].span(),
+                                    "place attributes inside #[el(tag, ...)]",
+                                ));
+                            }
                             if outer.is_void() {
                                 return Err(err(
                                     inner.span(),
                                     "void element cannot wrap inner element",
                                 ));
                             }
-                            let (pat, inner_render) =
-                                emit.fields(path, &v.fields, Some(inner), &vattrs)?;
-                            let outer_attrs = emit.attrs(&attrs)?;
+                            let (pat, inner_render, inner_size) =
+                                emit.fields(path, &v.fields, Some(inner), &vel.attrs, true)?;
+                            let outer_attrs = emit.attrs(outer, &attrs)?;
                             let child = quote!(#bluth::__private::InlineHtml(|__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result { #inner_render }));
-                            (pat, emit.tag(outer, outer_attrs, Some(child)))
+                            let overhead = outer.size_overhead();
+                            (
+                                pat,
+                                emit.tag(outer, outer_attrs, Some(child)),
+                                quote!(#overhead + (#inner_size)),
+                            )
                         }
                         (Some(outer), None) => {
                             let mut combined = attrs.clone();
-                            combined.extend(vattrs);
-                            emit.fields(path, &v.fields, Some(outer), &combined)?
+                            combined.extend(vel.attrs);
+                            combined.extend(v_extra_attrs);
+                            emit.fields(path, &v.fields, Some(outer), &combined, true)?
                         }
-                        (None, _) => emit.fields(path, &v.fields, vtag.as_ref(), &vattrs)?,
+                        (None, Some(inner)) => {
+                            if !v_extra_attrs.is_empty() {
+                                return Err(err(
+                                    v_extra_attrs[0].span(),
+                                    "place attributes inside #[el(tag, ...)]",
+                                ));
+                            }
+                            emit.fields(path, &v.fields, Some(inner), &vel.attrs, true)?
+                        }
+                        (None, None) => {
+                            if let Some(a) = v_extra_attrs.first() {
+                                return Err(err(
+                                    a.span(),
+                                    "#[attr(...)] on a variant requires #[el(tag, ...)] on the enum or variant",
+                                ));
+                            }
+                            emit.fields(path, &v.fields, None, &[], true)?
+                        }
                     };
                     arms.push(quote!(#pat => { #render }));
+                    size_arms.push(quote!(#pat => { #size_expr }));
                 }
-                quote!(match self { #(#arms)* })
+                (
+                    quote!(match self { #(#arms)* }),
+                    quote!(match self { #(#size_arms)* }),
+                )
             }
         }
         Data::Union(u) => {
@@ -165,6 +515,18 @@ pub fn derive_element_impl(input: &DeriveInput, bluth: &TokenStream) -> syn::Res
         }
     };
 
+    let (body, size_body) = if doctype.is_some() {
+        (
+            quote! {
+                __bluth_f.write_str("<!doctype html>")?;
+                #body
+            },
+            quote!(15usize + { #size_body }),
+        )
+    } else {
+        (body, size_body)
+    };
+
     let name = &input.ident;
     let mut generics = input.generics.clone();
     if !emit.bounds.is_empty() {
@@ -172,16 +534,198 @@ pub fn derive_element_impl(input: &DeriveInput, bluth: &TokenStream) -> syn::Res
     }
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
+    let doc_response = if doctype.is_some() {
+        quote! {
+            #bluth::__impl_document_response!(
+                impl_generics = [ #impl_generics ],
+                name = #name,
+                ty_generics = [ #ty_generics ],
+                where_clause = [ #where_clause ],
+            );
+        }
+    } else {
+        quote!()
+    };
+
     Ok(quote! {
+        #new_impl
+
         impl #impl_generics #bluth::Html for #name #ty_generics #where_clause {
             fn write_html(&self, __bluth_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result { #body }
+
+            #[allow(unused_variables)]
+            fn size_hint(&self) -> usize { #size_body }
         }
+
         impl #impl_generics ::core::fmt::Display for #name #ty_generics #where_clause {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                 #bluth::Html::write_html(self, f)
             }
         }
+
+        #doc_response
     })
+}
+
+fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStream> {
+    let Fields::Named(named) = fields else {
+        for field in fields {
+            if let Some(a) = field.attrs.iter().find(|a| a.path().is_ident("default")) {
+                return Err(err(a.span(), "#[default(...)] is only supported on named struct fields"));
+            }
+        }
+        return Ok(TokenStream::new());
+    };
+
+    struct FieldDefault<'a> {
+        ident: &'a Ident,
+        ty: &'a Type,
+        default_expr: Option<TokenStream>,
+    }
+
+    let mut entries = Vec::with_capacity(named.named.len());
+    let mut has_any_default = false;
+
+    for field in &named.named {
+        let ident = field.ident.as_ref().unwrap();
+        let default_expr = parse_default_attr(&field.attrs)?;
+        let effective_default = match default_expr {
+            Some(expr) => {
+                has_any_default = true;
+                Some(expr)
+            }
+            None if is_unit_type(&field.ty) => {
+                has_any_default = true;
+                Some(quote!(()))
+            }
+            None => None,
+        };
+        entries.push(FieldDefault {
+            ident,
+            ty: &field.ty,
+            default_expr: effective_default,
+        });
+    }
+
+    if !has_any_default {
+        return Ok(TokenStream::new());
+    }
+
+    let required: Vec<&FieldDefault<'_>> = entries
+        .iter()
+        .filter(|e| e.default_expr.is_none())
+        .collect();
+
+    // Collect type params mentioned in required fields.
+    let all_type_params: HashSet<&Ident> = input
+        .generics
+        .params
+        .iter()
+        .filter_map(|p| match p {
+            GenericParam::Type(tp) => Some(&tp.ident),
+            _ => None,
+        })
+        .collect();
+    let mut req_type_params: HashSet<&Ident> = HashSet::new();
+    for param in &all_type_params {
+        let mut single = HashSet::new();
+        single.insert(*param);
+        if required.iter().any(|r| type_mentions_param(r.ty, &single)) {
+            req_type_params.insert(*param);
+        }
+    }
+
+    // For generic type params NOT used in required fields that have a default type (`A = ()`),
+    // fix them to their default type in the `impl` for `new` so callers need zero turbofish!
+    let mut impl_params: Vec<GenericParam> = Vec::new();
+    let mut ty_args: Vec<TokenStream> = Vec::new();
+    let mut substituted: HashMap<&Ident, &Type> = HashMap::new();
+
+    for param in &input.generics.params {
+        match param {
+            GenericParam::Type(tp) => {
+                if !req_type_params.contains(&tp.ident)
+                    && let Some(default_ty) = &tp.default
+                {
+                    substituted.insert(&tp.ident, default_ty);
+                    ty_args.push(quote!(#default_ty));
+                    continue;
+                }
+                let mut clean = tp.clone();
+                clean.default = None;
+                clean.eq_token = None;
+                impl_params.push(GenericParam::Type(clean));
+                let id = &tp.ident;
+                ty_args.push(quote!(#id));
+            }
+            GenericParam::Lifetime(lt) => {
+                impl_params.push(GenericParam::Lifetime(lt.clone()));
+                let l = &lt.lifetime;
+                ty_args.push(quote!(#l));
+            }
+            GenericParam::Const(cp) => {
+                let mut clean = cp.clone();
+                clean.default = None;
+                clean.eq_token = None;
+                impl_params.push(GenericParam::Const(clean));
+                let id = &cp.ident;
+                ty_args.push(quote!(#id));
+            }
+        }
+    }
+
+    let name = &input.ident;
+    let vis = &input.vis;
+    let where_clause = &input.generics.where_clause;
+    let impl_generics = if impl_params.is_empty() {
+        quote!()
+    } else {
+        quote!(<#(#impl_params),*>)
+    };
+    let ty_generics = if ty_args.is_empty() {
+        quote!()
+    } else {
+        quote!(<#(#ty_args),*>)
+    };
+
+    let req_args = required.iter().map(|f| {
+        let ident = f.ident;
+        let ty = f.ty;
+        quote!(#ident: #ty)
+    });
+    let field_inits = entries.iter().map(|e| {
+        let ident = e.ident;
+        match &e.default_expr {
+            Some(expr) => quote!(#ident: #expr),
+            None => quote!(#ident),
+        }
+    });
+
+    let _ = substituted;
+    Ok(quote! {
+        impl #impl_generics #name #ty_generics #where_clause {
+            #[allow(dead_code)]
+            #vis fn new(#(#req_args),*) -> Self {
+                Self { #(#field_inits),* }
+            }
+        }
+    })
+}
+
+fn parse_default_attr(attrs: &[Attribute]) -> syn::Result<Option<TokenStream>> {
+    let mut found = None;
+    for a in attrs.iter().filter(|a| a.path().is_ident("default")) {
+        if found.is_some() {
+            return Err(err(a.span(), "duplicate #[default(...)] attribute"));
+        }
+        let expr: Expr = a.parse_args()?;
+        found = Some(quote!(#expr));
+    }
+    Ok(found)
+}
+
+fn is_unit_type(ty: &Type) -> bool {
+    matches!(ty, Type::Tuple(t) if t.elems.is_empty())
 }
 
 impl Emit<'_> {
@@ -197,11 +741,12 @@ impl Emit<'_> {
         fields: &Fields,
         tag: Option<&TagSpec>,
         base_attrs: &[AttrSpec],
-    ) -> syn::Result<(TokenStream, TokenStream)> {
+        is_enum_variant: bool,
+    ) -> syn::Result<(TokenStream, TokenStream, TokenStream)> {
         if tag.is_none() && !base_attrs.is_empty() {
             return Err(err(
                 base_attrs[0].span(),
-                "#[attr(...)] requires #[element(...)]",
+                "attributes require a tag in #[el(tag, ...)]",
             ));
         }
         let bluth = self.bluth;
@@ -209,26 +754,57 @@ impl Emit<'_> {
         let mut pat_items = Vec::new();
         let mut attr_specs = base_attrs.to_vec();
         let mut children = Vec::new();
+        let mut child_sizes: Vec<TokenStream> = Vec::new();
 
         for (idx, field) in fields.iter().enumerate() {
-            let mut el_attr: Option<Option<TagSpec>> = None;
-            let mut attrs = Vec::new();
+            if is_enum_variant
+                && let Some(da) = field.attrs.iter().find(|a| a.path().is_ident("default"))
+            {
+                return Err(err(
+                    da.span(),
+                    "#[default(...)] is only supported on named struct fields",
+                ));
+            }
+
+            let mut bare_el: Option<&Attribute> = None;
+            let mut stacked_els: Vec<(TagSpec, Vec<AttrSpec>)> = Vec::new();
+            let mut field_attrs: Vec<&Attribute> = Vec::new();
             let mut data_attr: Option<&Attribute> = None;
 
             for a in &field.attrs {
-                if a.path().is_ident("element") {
-                    if el_attr.is_some() {
-                        return Err(err(a.span(), "duplicate #[element] attribute"));
-                    }
-                    el_attr = Some(match &a.meta {
-                        Meta::Path(_) => None,
-                        Meta::List(_) => Some(a.parse_args_with(parse_tag_spec)?),
-                        Meta::NameValue(_) => {
-                            return Err(err(a.span(), "expected #[element] or #[element(tag)]"));
+                if a.path().is_ident("el") {
+                    match &a.meta {
+                        Meta::Path(_) => {
+                            if bare_el.is_some() || !stacked_els.is_empty() {
+                                return Err(err(a.span(), "duplicate #[el] attribute"));
+                            }
+                            bare_el = Some(a);
                         }
-                    });
+                        Meta::List(_) => {
+                            if bare_el.is_some() {
+                                return Err(err(
+                                    a.span(),
+                                    "cannot combine bare #[el] with #[el(tag, ...)]",
+                                ));
+                            }
+                            let parsed = a.parse_args_with(parse_el_args)?;
+                            if let Some(dspan) = parsed.doctype {
+                                return Err(err(dspan, "`doctype` can only be used on a struct"));
+                            }
+                            if let Some(nspan) = parsed.no_new {
+                                return Err(err(nspan, "`no_new` can only be used on a struct"));
+                            }
+                            let Some(ftag) = parsed.tag else {
+                                return Err(err(a.span(), "expected #[el] or #[el(tag, ...)]"));
+                            };
+                            stacked_els.push((ftag, parsed.attrs));
+                        }
+                        Meta::NameValue(_) => {
+                            return Err(err(a.span(), "expected #[el] or #[el(tag, ...)]"));
+                        }
+                    }
                 } else if a.path().is_ident("attr") {
-                    attrs.push(a);
+                    field_attrs.push(a);
                 } else if a.path().is_ident("data") {
                     if data_attr.is_some() {
                         return Err(err(a.span(), "duplicate #[data] attribute"));
@@ -251,81 +827,126 @@ impl Emit<'_> {
                 if is_tuple {
                     return Err(err(a.span(), "#[data] cannot be used on tuple fields"));
                 }
-                if el_attr.is_some() || !attrs.is_empty() {
+                if bare_el.is_some() || !stacked_els.is_empty() || !field_attrs.is_empty() {
                     return Err(err(
                         a.span(),
-                        "#[data] cannot be combined with #[element] or #[attr]",
+                        "#[data] cannot be combined with #[el] or #[attr]",
                     ));
                 }
-            } else if let Some(maybe_tag) = el_attr {
+            } else if bare_el.is_some()
+                || !stacked_els.is_empty()
+                || (is_tuple && field_attrs.is_empty())
+            {
                 if tag.is_some_and(TagSpec::is_void) {
                     return Err(err(field.span(), "void element cannot have children"));
                 }
-                match maybe_tag {
-                    None => {
-                        if let Some(a) = attrs.first() {
-                            return Err(err(a.span(), "#[attr(...)] requires #[element(tag)]"));
+                if !field_attrs.is_empty() {
+                    return Err(err(
+                        field_attrs[0].span(),
+                        "place wrapper attributes inside #[el(tag, ...)] instead of a separate #[attr(...)]",
+                    ));
+                }
+                if stacked_els.is_empty() {
+                    self.push_bound(&field.ty, quote!(#bluth::Html));
+                    children.push(quote!(#bluth::Html::write_html(#bind, __bluth_f)?;));
+                    child_sizes.push(quote!(#bluth::Html::size_hint(#bind)));
+                } else {
+                    // Validate: only the innermost layer may be void.
+                    for (layer_idx, (ltag, _)) in stacked_els.iter().enumerate() {
+                        if layer_idx + 1 < stacked_els.len() && ltag.is_void() {
+                            return Err(err(
+                                ltag.span(),
+                                "void element cannot wrap inner elements",
+                            ));
                         }
+                    }
+
+                    // Build from innermost outward.
+                    let (innermost_tag, innermost_attrs) = stacked_els.last().unwrap();
+                    let innermost_attr_tokens = self.attrs(innermost_tag, innermost_attrs)?;
+                    let (mut current_render, mut current_size) = if innermost_tag.is_void() {
+                        let call = self.tag(innermost_tag, innermost_attr_tokens, None);
+                        let ov = innermost_tag.size_overhead();
+                        (
+                            quote!(#bluth::__private::assert_unit(#bind); #call),
+                            quote!(#ov),
+                        )
+                    } else {
                         self.push_bound(&field.ty, quote!(#bluth::Html));
-                        children.push(quote!(#bluth::Html::write_html(#bind, __bluth_f)?;));
+                        let call =
+                            self.tag(innermost_tag, innermost_attr_tokens, Some(quote!(#bind)));
+                        let ov = innermost_tag.size_overhead();
+                        (call, quote!(#ov + #bluth::Html::size_hint(#bind)))
+                    };
+
+                    for (outer_tag, outer_attrs) in stacked_els[..stacked_els.len() - 1].iter().rev()
+                    {
+                        let oa = self.attrs(outer_tag, outer_attrs)?;
+                        let wrapped = quote!(#bluth::__private::InlineHtml(|__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result { #current_render }));
+                        current_render = self.tag(outer_tag, oa, Some(wrapped));
+                        let ov = outer_tag.size_overhead();
+                        current_size = quote!(#ov + (#current_size));
                     }
-                    Some(ftag) => {
-                        let fspecs = parse_attr_list(&field.attrs)?;
-                        let fa = self.attrs(&fspecs)?;
-                        if ftag.is_void() {
-                            let call = self.tag(&ftag, fa, None);
-                            children.push(quote!(#bluth::__private::assert_unit(#bind); #call?;));
-                        } else {
-                            self.push_bound(&field.ty, quote!(#bluth::Html));
-                            let call = self.tag(&ftag, fa, Some(quote!(#bind)));
-                            children.push(quote!(#call?;));
-                        }
-                    }
+
+                    children.push(quote!(#current_render?;));
+                    child_sizes.push(current_size);
                 }
-            } else if let Some(first) = attrs.first() {
-                if tag.is_none() {
-                    return Err(err(first.span(), "#[attr] field requires #[element(...)]"));
-                }
-                if attrs.len() > 1 {
-                    return Err(err(attrs[1].span(), "duplicate #[attr] role on field"));
+            } else if let Some(first) = field_attrs.first() {
+                let Some(enclosing_tag) = tag else {
+                    return Err(err(first.span(), "#[attr] field requires #[el(tag, ...)]"));
+                };
+                if field_attrs.len() > 1 {
+                    return Err(err(
+                        field_attrs[1].span(),
+                        "duplicate #[attr] role on field",
+                    ));
                 }
                 match &first.meta {
                     Meta::Path(_) => {
                         self.push_bound(&field.ty, quote!(#bluth::Attrs));
-                        attr_specs.push(AttrSpec::Expr(quote!(#bind), field.span()));
+                        attr_specs.push(AttrSpec::Expr {
+                            expr: quote!(#bind),
+                            span: field.span(),
+                        });
                     }
                     Meta::List(_) => {
-                        let (key, kind, optional) =
-                            first.parse_args_with(parse_field_named_attr)?;
-                        let target = if optional {
-                            unwrap_option(&field.ty)
-                        } else {
-                            Some(&field.ty)
-                        };
-                        if let Some(ty) = target {
-                            match &kind {
-                                AttrKind::Class => {
-                                    self.push_bound(ty, quote!(#bluth::attr::ClassTokens))
-                                }
-                                AttrKind::Bool(_) => {}
-                                _ => self.push_bound(ty, quote!(::core::fmt::Display)),
+                        let (key, kind, name_span) =
+                            first.parse_args_with(|input: ParseStream<'_>| {
+                                parse_field_named_attr(input, enclosing_tag)
+                            })?;
+                        match &kind {
+                            AttrKind::Class => {
+                                self.push_bound(&field.ty, quote!(#bluth::attr::ClassTokens));
+                            }
+                            AttrKind::Bool(_) => {
+                                self.push_bound(&field.ty, quote!(#bluth::attr::BoolAttrValue));
+                            }
+                            AttrKind::Signals => {
+                                self.push_bound(&field.ty, quote!(#bluth::Signals));
+                            }
+                            _ => {
+                                self.push_bound(&field.ty, quote!(#bluth::attr::AttrValue));
                             }
                         }
-                        let expr = if matches!(kind, AttrKind::Bool(_)) {
-                            quote!({ let __bluth_b: &bool = #bind; *__bluth_b })
-                        } else {
-                            quote!(#bind)
-                        };
-                        attr_specs.push(AttrSpec::Named(key, kind, optional, expr, field.span()));
+                        attr_specs.push(AttrSpec::Named {
+                            key,
+                            kind,
+                            expr: quote!(#bind),
+                            lit_str: None,
+                            span: name_span,
+                        });
                     }
                     Meta::NameValue(_) => {
-                        return Err(err(first.span(), "expected #[attr] or #[attr(name)]"));
+                        return Err(err(
+                            first.span(),
+                            "expected #[attr], #[attr(name)], or #[attr(signals)]",
+                        ));
                     }
                 }
             } else {
                 return Err(err(
                     field.span(),
-                    "field must declare a role: #[element], #[element(tag)], #[attr], #[attr(name)], or #[data]",
+                    "field must declare a role: #[el], #[el(tag, ...)], #[attr], #[attr(name)], #[attr(signals)], or #[data]",
                 ));
             }
         }
@@ -335,51 +956,94 @@ impl Emit<'_> {
             Fields::Unnamed(_) => quote!(#path(#(#pat_items),*)),
             Fields::Unit => path,
         };
-        let render = match tag {
-            None => quote!(#(#children)* ::core::result::Result::Ok(())),
+        let total_children_size = if child_sizes.is_empty() {
+            quote!(0usize)
+        } else {
+            quote!(0usize #(+ (#child_sizes))*)
+        };
+
+        let (render, size_expr) = match tag {
+            None => (
+                quote!(#(#children)* ::core::result::Result::Ok(())),
+                total_children_size,
+            ),
             Some(tag) => {
-                let attrs_expr = self.attrs(&attr_specs)?;
+                let attrs_expr = self.attrs(tag, &attr_specs)?;
+                let ov = tag.size_overhead();
                 if tag.is_void() {
-                    self.tag(tag, attrs_expr, None)
+                    (self.tag(tag, attrs_expr, None), quote!(#ov))
                 } else {
                     let kids = if children.is_empty() {
                         quote!(())
                     } else {
                         quote!(#bluth::__private::InlineHtml(|__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result { #(#children)* ::core::result::Result::Ok(()) }))
                     };
-                    self.tag(tag, attrs_expr, Some(kids))
+                    (
+                        self.tag(tag, attrs_expr, Some(kids)),
+                        quote!(#ov + (#total_children_size)),
+                    )
                 }
             }
         };
-        Ok((pat, render))
+        Ok((pat, render, size_expr))
     }
 
     fn tag(&self, tag: &TagSpec, attrs: TokenStream, kids: Option<TokenStream>) -> TokenStream {
         let bluth = self.bluth;
         let el = match (tag, kids) {
-            (TagSpec::Html(ident, true), None) => quote!(#bluth::el::#ident(#attrs)),
-            (TagSpec::Html(ident, false), Some(c)) => quote!(#bluth::el::#ident(#attrs, #c)),
-            (TagSpec::Custom(name, _), Some(c)) => quote!(#bluth::el::el(#name, #attrs, #c)),
+            (
+                TagSpec::Html {
+                    fn_name,
+                    is_void: true,
+                    span,
+                    ..
+                },
+                None,
+            ) => {
+                let ident = Ident::new(fn_name, *span);
+                quote!(#bluth::el::#ident(#attrs))
+            }
+            (
+                TagSpec::Html {
+                    fn_name,
+                    is_void: false,
+                    span,
+                    ..
+                },
+                Some(c),
+            ) => {
+                let ident = Ident::new(fn_name, *span);
+                quote!(#bluth::el::#ident(#attrs, #c))
+            }
+            (TagSpec::Custom { name, .. }, Some(c)) => quote!(#bluth::el::el(#name, #attrs, #c)),
             _ => unreachable!(),
         };
         quote!(#bluth::Html::write_html(&#el, __bluth_f))
     }
 
-    fn attrs(&self, specs: &[AttrSpec]) -> syn::Result<TokenStream> {
+    fn attrs(&self, tag: &TagSpec, specs: &[AttrSpec]) -> syn::Result<TokenStream> {
+        validate_attrs_for_tag(tag, specs)?;
+
         let bluth = self.bluth;
         let mut seen = HashSet::new();
         let mut classes = Vec::new();
         let mut first_class = None;
 
         for (idx, spec) in specs.iter().enumerate() {
-            if let AttrSpec::Named(key, kind, optional, expr, span) = spec {
+            if let AttrSpec::Named {
+                key,
+                kind,
+                expr,
+                span,
+                ..
+            } = spec
+            {
                 if matches!(kind, AttrKind::Class) {
                     first_class.get_or_insert(idx);
-                    classes.push(if *optional {
-                        quote!(if let ::core::option::Option::Some(__bluth_c) = #expr { #bluth::attr::ClassTokens::write_class_tokens(&__bluth_c, __bluth_w)?; })
-                    } else {
-                        quote!(let __bluth_c = #expr; #bluth::attr::ClassTokens::write_class_tokens(&__bluth_c, __bluth_w)?;)
-                    });
+                    classes.push(quote!(
+                        let __bluth_c = #expr;
+                        #bluth::attr::ClassTokens::write_class_tokens(&__bluth_c, __bluth_list)?;
+                    ));
                 } else if !seen.insert(key.as_str()) {
                     return Err(err(
                         *span,
@@ -395,82 +1059,415 @@ impl Emit<'_> {
         let mut stmts = Vec::new();
         for (idx, spec) in specs.iter().enumerate() {
             if first_class == Some(idx) {
-                stmts.push(quote!(#bluth::Attrs::write_attrs(&#bluth::attr::classes(#bluth::__private::InlineClassTokens(|__bluth_w: &mut #bluth::attr::ClassWriter<'_, '_>| -> ::core::fmt::Result { #(#classes)* ::core::result::Result::Ok(()) })), __bluth_f)?;));
+                stmts.push(quote!(
+                    #bluth::Attrs::write_attrs(
+                        &#bluth::attr::classes(#bluth::__private::InlineClassTokens(
+                            |__bluth_list: &mut #bluth::attr::ClassList<'_, '_>| -> ::core::fmt::Result {
+                                #(#classes)*
+                                ::core::result::Result::Ok(())
+                            }
+                        )),
+                        __bluth_f
+                    )?;
+                ));
                 continue;
             }
             match spec {
-                AttrSpec::Named(_, AttrKind::Class, ..) => {}
-                AttrSpec::Expr(expr, _) => stmts.push(quote!(let __bluth_a = #expr; #bluth::Attrs::write_attrs(&__bluth_a, __bluth_f)?;)),
-                AttrSpec::Named(_, kind, optional, expr, _) => {
-                    let build = |v: TokenStream| match kind {
+                AttrSpec::Named {
+                    kind: AttrKind::Class,
+                    ..
+                } => {}
+                AttrSpec::Expr { expr, .. } => {
+                    stmts.push(quote!(
+                        let __bluth_a = #expr;
+                        #bluth::Attrs::write_attrs(&__bluth_a, __bluth_f)?;
+                    ));
+                }
+                AttrSpec::Named {
+                    kind, expr, span, ..
+                } => {
+                    let stmt = match kind {
                         AttrKind::Value(f) | AttrKind::Bool(f) => {
-                            let id = Ident::new(f, Span::call_site());
-                            quote!(#bluth::attr::#id(#v))
+                            let id = Ident::new(f, *span);
+                            quote!(#bluth::Attrs::write_attrs(&#bluth::attr::#id(#expr), __bluth_f)?;)
                         }
-                        AttrKind::Aria(s) => quote!(#bluth::attr::aria(#s, #v)),
-                        AttrKind::Data(s) => quote!(#bluth::attr::data(#s, #v)),
+                        AttrKind::Aria(s) => {
+                            quote!(#bluth::Attrs::write_attrs(&#bluth::attr::aria(#s, #expr), __bluth_f)?;)
+                        }
+                        AttrKind::Data(s) => {
+                            quote!(#bluth::Attrs::write_attrs(&#bluth::attr::data(#s, #expr), __bluth_f)?;)
+                        }
+                        AttrKind::Signals => {
+                            quote!(
+                                let __bluth_sig = #expr;
+                                #bluth::Attrs::write_attrs(
+                                    &#bluth::attr::custom(
+                                        "data-signals",
+                                        ::core::fmt::from_fn(|__bluth_sf| {
+                                            use #bluth::Signals as _;
+                                            __bluth_sig.write_signals_json(__bluth_sf)
+                                        })
+                                    ),
+                                    __bluth_f
+                                )?;
+                            )
+                        }
                         AttrKind::Class => unreachable!(),
                     };
-                    if *optional {
-                        let attr = build(quote!(__bluth_v));
-                        stmts.push(quote!(if let ::core::option::Option::Some(__bluth_v) = #expr { #bluth::Attrs::write_attrs(&#attr, __bluth_f)?; }));
-                    } else {
-                        let attr = build(expr.clone());
-                        stmts.push(quote!(#bluth::Attrs::write_attrs(&#attr, __bluth_f)?;));
-                    }
+                    stmts.push(stmt);
                 }
             }
         }
-        Ok(
-            quote!(#bluth::__private::InlineAttrs(|__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result { #(#stmts)* ::core::result::Result::Ok(()) })),
-        )
+        Ok(quote!(
+            #bluth::__private::InlineAttrs(
+                |__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result {
+                    #(#stmts)*
+                    ::core::result::Result::Ok(())
+                }
+            )
+        ))
     }
 }
 
-fn parse_item_tag(attrs: &[Attribute]) -> syn::Result<Option<TagSpec>> {
-    let mut tag = None;
-    for a in attrs.iter().filter(|a| a.path().is_ident("element")) {
-        if tag.is_some() {
-            return Err(err(a.span(), "duplicate #[element(...)] attribute"));
+fn validate_attrs_for_tag(tag: &TagSpec, specs: &[AttrSpec]) -> syn::Result<()> {
+    for spec in specs {
+        if let AttrSpec::Named {
+            key,
+            kind,
+            lit_str,
+            span,
+            ..
+        } = spec
+        {
+            if matches!(kind, AttrKind::Value(_) | AttrKind::Bool(_))
+                && !attr_allowed_on_tag(tag, key)
+            {
+                return Err(err(
+                    *span,
+                    format!(
+                        "attribute `{key}` is not valid on `<{}>`; use a valid attribute for this tag or `bluth::attr::custom(...)`",
+                        tag.tag_name()
+                    ),
+                ));
+            }
+            if let Some((val, lspan)) = lit_str {
+                validate_literal_value(tag.tag_name(), key, val, *lspan)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_literal_value(tag: &str, attr: &str, val: &str, span: Span) -> syn::Result<()> {
+    match (tag, attr) {
+        ("button", "type") if !matches!(val, "submit" | "reset" | "button") => Err(err(
+            span,
+            format!("invalid `<button type=\"{val}\">`; expected `submit`, `reset`, or `button`"),
+        )),
+        ("input", "type") if !INPUT_TYPES.contains(&val) => Err(err(
+            span,
+            format!("invalid `<input type=\"{val}\">`; expected a standard HTML5 input type"),
+        )),
+        ("form", "method")
+            if !matches!(val.to_ascii_lowercase().as_str(), "get" | "post" | "dialog") =>
+        {
+            Err(err(
+                span,
+                format!("invalid `<form method=\"{val}\">`; expected `get`, `post`, or `dialog`"),
+            ))
+        }
+        ("img" | "iframe", "loading") if !matches!(val, "eager" | "lazy") => Err(err(
+            span,
+            format!("invalid `loading=\"{val}\"` on `<{tag}>`; expected `eager` or `lazy`"),
+        )),
+        ("a" | "form" | "area" | "base", "target")
+            if val.starts_with('_') && !matches!(val, "_self" | "_blank" | "_parent" | "_top") =>
+        {
+            Err(err(
+                span,
+                format!(
+                    "invalid `target=\"{val}\"` on `<{tag}>`; keyword targets must be `_self`, `_blank`, `_parent`, or `_top`"
+                ),
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn attr_allowed_on_tag(tag: &TagSpec, attr: &str) -> bool {
+    match tag {
+        TagSpec::Custom { .. } => true,
+        TagSpec::Html { is_svg: true, .. } => {
+            GLOBAL_VALUE_ATTRS.contains(&attr)
+                || GLOBAL_BOOL_ATTRS.contains(&attr)
+                || SVG_ATTRS.contains(&attr)
+        }
+        TagSpec::Html { tag, .. } => {
+            if GLOBAL_VALUE_ATTRS.contains(&attr) || GLOBAL_BOOL_ATTRS.contains(&attr) {
+                return true;
+            }
+            match attr {
+                "href" => matches!(tag.as_str(), "a" | "area" | "base" | "link"),
+                "src" => matches!(
+                    tag.as_str(),
+                    "audio" | "embed" | "iframe" | "img" | "input" | "script" | "source" | "track" | "video"
+                ),
+                "alt" => matches!(tag.as_str(), "area" | "img" | "input"),
+                "charset" => tag == "meta",
+                "content" | "http-equiv" | "property" => tag == "meta",
+                "rel" => matches!(tag.as_str(), "a" | "area" | "form" | "link"),
+                "as" => tag == "link",
+                "media" => matches!(tag.as_str(), "link" | "source" | "style"),
+                "sizes" => matches!(tag.as_str(), "img" | "link" | "source"),
+                "srcset" => matches!(tag.as_str(), "img" | "source"),
+                "integrity" => matches!(tag.as_str(), "link" | "script"),
+                "crossorigin" => matches!(tag.as_str(), "audio" | "img" | "link" | "script" | "video"),
+                "referrerpolicy" => matches!(
+                    tag.as_str(),
+                    "a" | "area" | "iframe" | "img" | "link" | "script"
+                ),
+                "async" | "defer" | "nomodule" => tag == "script",
+                "type" => matches!(
+                    tag.as_str(),
+                    "a" | "button" | "embed" | "input" | "link" | "ol" | "script" | "source" | "style"
+                ),
+                "target" => matches!(tag.as_str(), "a" | "area" | "base" | "form"),
+                "download" => matches!(tag.as_str(), "a" | "area"),
+                "action" | "method" | "enctype" | "novalidate" | "accept-charset" => tag == "form",
+                "name" => matches!(
+                    tag.as_str(),
+                    "button"
+                        | "fieldset"
+                        | "form"
+                        | "iframe"
+                        | "input"
+                        | "map"
+                        | "meta"
+                        | "output"
+                        | "select"
+                        | "slot"
+                        | "textarea"
+                        | "details"
+                ),
+                "value" => matches!(
+                    tag.as_str(),
+                    "button" | "input" | "li" | "meter" | "option" | "progress"
+                ),
+                "placeholder" => matches!(tag.as_str(), "input" | "textarea"),
+                "disabled" => matches!(
+                    tag.as_str(),
+                    "button" | "fieldset" | "input" | "optgroup" | "option" | "select" | "textarea"
+                ),
+                "checked" | "accept" | "pattern" | "step" | "size" => tag == "input",
+                "selected" => tag == "option",
+                "required" => matches!(tag.as_str(), "input" | "select" | "textarea"),
+                "readonly" => matches!(tag.as_str(), "input" | "textarea"),
+                "multiple" => matches!(tag.as_str(), "input" | "select"),
+                "autocomplete" => matches!(tag.as_str(), "form" | "input" | "select" | "textarea"),
+                "maxlength" | "minlength" => matches!(tag.as_str(), "input" | "textarea"),
+                "min" | "max" => matches!(tag.as_str(), "input" | "meter" | "progress"),
+                "rows" | "cols" | "wrap" => tag == "textarea",
+                "for" => matches!(tag.as_str(), "label" | "output"),
+                "form" => matches!(
+                    tag.as_str(),
+                    "button" | "fieldset" | "input" | "meter" | "output" | "select" | "textarea"
+                ),
+                "formnovalidate" => matches!(tag.as_str(), "button" | "input"),
+                "popovertarget" => matches!(tag.as_str(), "button" | "input"),
+                "open" => matches!(tag.as_str(), "details" | "dialog"),
+                "colspan" | "rowspan" => matches!(tag.as_str(), "td" | "th"),
+                "scope" => tag == "th",
+                "start" | "reversed" => tag == "ol",
+                "datetime" => matches!(tag.as_str(), "time" | "del" | "ins"),
+                "width" | "height" => matches!(
+                    tag.as_str(),
+                    "canvas" | "embed" | "iframe" | "img" | "input" | "source" | "video"
+                ),
+                "loading" => matches!(tag.as_str(), "iframe" | "img"),
+                "allowfullscreen" => tag == "iframe",
+                "autoplay" | "controls" | "loop" | "muted" => matches!(tag.as_str(), "audio" | "video"),
+                "playsinline" => tag == "video",
+                "default" => tag == "track",
+                "ismap" => tag == "img",
+                _ => false,
+            }
+        }
+    }
+}
+
+fn parse_item_el(attrs: &[Attribute]) -> syn::Result<ElAttr> {
+    let mut found: Option<ElAttr> = None;
+    for a in attrs.iter().filter(|a| a.path().is_ident("el")) {
+        if found.is_some() {
+            return Err(err(
+                a.span(),
+                "duplicate #[el(...)] attribute on item (stacking is only supported on fields)",
+            ));
         }
         if !matches!(a.meta, Meta::List(_)) {
             return Err(err(
                 a.span(),
-                "expected #[element(tag)] or #[element(custom = \"my-el\")]",
+                "expected #[el(tag, ...)] or #[el(no_new)]",
             ));
         }
-        tag = Some(a.parse_args_with(parse_tag_spec)?);
+        found = Some(a.parse_args_with(parse_el_args)?);
     }
-    Ok(tag)
+    Ok(found.unwrap_or(ElAttr {
+        tag: None,
+        attrs: Vec::new(),
+        doctype: None,
+        no_new: None,
+    }))
+}
+
+fn parse_el_args(input: ParseStream<'_>) -> syn::Result<ElAttr> {
+    if input.is_empty() {
+        return Err(err(input.span(), "#[el(...)] cannot be empty"));
+    }
+
+    let mut tag = None;
+    let mut doctype = None;
+    let mut no_new = None;
+    let mut attrs = Vec::new();
+
+    // First item may be `no_new` (for fragment structs) or a tag spec.
+    let fork = input.fork();
+    if let Ok(id) = Ident::parse_any(&fork)
+        && id == "no_new"
+        && (fork.is_empty() || fork.peek(Token![,]))
+    {
+        let id = Ident::parse_any(input)?;
+        no_new = Some(id.span());
+        if input.peek(Token![,]) {
+            input.parse::<Token![,]>()?;
+        }
+        if !input.is_empty() {
+            return Err(err(input.span(), "unexpected tokens after `no_new`"));
+        }
+        return Ok(ElAttr {
+            tag,
+            attrs,
+            doctype,
+            no_new,
+        });
+    }
+
+    tag = Some(parse_tag_spec(input)?);
+
+    while input.peek(Token![,]) {
+        input.parse::<Token![,]>()?;
+        if input.is_empty() {
+            break;
+        }
+        // Check for item flags `doctype` or `no_new` (bare identifiers not followed by `=`).
+        let flag_fork = input.fork();
+        if let Ok(id) = Ident::parse_any(&flag_fork)
+            && (flag_fork.is_empty() || flag_fork.peek(Token![,]))
+        {
+            if id == "doctype" {
+                let id = Ident::parse_any(input)?;
+                if doctype.is_some() {
+                    return Err(err(id.span(), "duplicate `doctype` flag"));
+                }
+                doctype = Some(id.span());
+                continue;
+            }
+            if id == "no_new" {
+                let id = Ident::parse_any(input)?;
+                if no_new.is_some() {
+                    return Err(err(id.span(), "duplicate `no_new` flag"));
+                }
+                no_new = Some(id.span());
+                continue;
+            }
+        }
+        attrs.push(parse_one_attr(input)?);
+    }
+
+    if !input.is_empty() {
+        return Err(err(input.span(), "expected `,` between items in #[el(...)]"));
+    }
+
+    Ok(ElAttr {
+        tag,
+        attrs,
+        doctype,
+        no_new,
+    })
 }
 
 fn parse_tag_spec(input: ParseStream<'_>) -> syn::Result<TagSpec> {
     let ident = Ident::parse_any(input)?;
-    if ident == "custom" {
+    let span = ident.span();
+    let name = ident.to_string();
+
+    if name == "custom" && input.peek(Token![=]) {
         input.parse::<Token![=]>()?;
         let lit: LitStr = input.parse()?;
-        if !input.is_empty() {
-            return Err(err(input.span(), "unexpected tokens in #[element(...)]"));
-        }
-        let name = lit.value();
-        let valid = !name.is_empty()
-            && name.as_bytes()[0].is_ascii_lowercase()
-            && name.contains('-')
-            && name.bytes().all(|b| {
+        let custom_name = lit.value();
+        let valid = !custom_name.is_empty()
+            && custom_name.as_bytes()[0].is_ascii_lowercase()
+            && custom_name.contains('-')
+            && custom_name.bytes().all(|b| {
                 b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')
             });
         return valid
-            .then(|| TagSpec::Custom(name, lit.span()))
-            .ok_or_else(|| err(lit.span(), "invalid custom element name"));
+            .then(|| TagSpec::Custom {
+                name: custom_name,
+                span: lit.span(),
+            })
+            .ok_or_else(|| err(lit.span(), "invalid custom element name (must be lowercase and contain `-`)"));
     }
-    if !input.is_empty() {
-        return Err(err(input.span(), "unexpected tokens in #[element(...)]"));
+
+    if VOID_TAGS.contains(&name.as_str()) {
+        let fn_name = VOID_TAGS.iter().copied().find(|&t| t == name).unwrap();
+        return Ok(TagSpec::Html {
+            tag: name,
+            fn_name,
+            is_void: true,
+            is_svg: false,
+            span,
+        });
     }
-    let is_void = VOID_TAGS.split_whitespace().any(|t| ident == t);
-    Ok(TagSpec::Html(ident, is_void))
+    if HTML_TAGS.contains(&name.as_str()) {
+        let fn_name = HTML_TAGS.iter().copied().find(|&t| t == name).unwrap();
+        return Ok(TagSpec::Html {
+            tag: name,
+            fn_name,
+            is_void: false,
+            is_svg: false,
+            span,
+        });
+    }
+    if let Some(fn_name) = svg_tag_fn(&name) {
+        return Ok(TagSpec::Html {
+            tag: name,
+            fn_name,
+            is_void: false,
+            is_svg: true,
+            span,
+        });
+    }
+
+    Err(err(
+        span,
+        format!(
+            "unknown HTML/SVG element `{name}`; use a standard HTML5/SVG tag or `custom = \"my-el\"`"
+        ),
+    ))
 }
 
-fn parse_attr_list(attrs: &[Attribute]) -> syn::Result<Vec<AttrSpec>> {
+fn svg_tag_fn(name: &str) -> Option<&'static str> {
+    match name {
+        "use" => Some("use_"),
+        "clipPath" => Some("clip_path"),
+        "linearGradient" => Some("linear_gradient"),
+        "radialGradient" => Some("radial_gradient"),
+        _ => SVG_TAGS.iter().copied().find(|&t| t == name),
+    }
+}
+
+fn parse_bare_attr_list(attrs: &[Attribute]) -> syn::Result<Vec<AttrSpec>> {
     let mut out = Vec::new();
     for a in attrs.iter().filter(|a| a.path().is_ident("attr")) {
         if !matches!(a.meta, Meta::List(_)) {
@@ -500,17 +1497,32 @@ fn parse_attr_items(input: ParseStream<'_>) -> syn::Result<Vec<AttrSpec>> {
 fn parse_one_attr(input: ParseStream<'_>) -> syn::Result<AttrSpec> {
     let fork = input.fork();
     if let Ok((key, span)) = parse_attr_name(&fork) {
-        let opt = fork
-            .peek(Token![?])
-            .then(|| fork.parse::<Token![?]>())
-            .transpose()?
-            .is_some();
+        if fork.peek(Token![?]) {
+            let q: Token![?] = fork.parse()?;
+            return Err(err(
+                q.span(),
+                "`name?` syntax was removed in 0.5.0; `Option<T>` values work directly with `name = ...`",
+            ));
+        }
         if fork.peek(Token![=]) && !fork.peek(Token![==]) {
             fork.parse::<Token![=]>()?;
             input.advance_to(&fork);
             let expr: Expr = input.parse()?;
-            let kind = classify_attr(&key, opt, span)?;
-            return Ok(AttrSpec::Named(key, kind, opt, quote!(#expr), span));
+            let lit_str = match &expr {
+                Expr::Lit(el) => match &el.lit {
+                    Lit::Str(s) => Some((s.value(), s.span())),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let kind = classify_attr(&key, span)?;
+            return Ok(AttrSpec::Named {
+                key,
+                kind,
+                expr: quote!(#expr),
+                lit_str,
+                span,
+            });
         }
     }
     let bare = input.fork();
@@ -525,23 +1537,43 @@ fn parse_one_attr(input: ParseStream<'_>) -> syn::Result<AttrSpec> {
     }
     let expr: Expr = input.parse()?;
     let span = expr.span();
-    Ok(AttrSpec::Expr(quote!(#expr), span))
+    Ok(AttrSpec::Expr {
+        expr: quote!(#expr),
+        span,
+    })
 }
 
-fn parse_field_named_attr(input: ParseStream<'_>) -> syn::Result<(String, AttrKind, bool)> {
+fn parse_field_named_attr(
+    input: ParseStream<'_>,
+    enclosing_tag: &TagSpec,
+) -> syn::Result<(String, AttrKind, Span)> {
     let (key, span) = parse_attr_name(input)?;
-    let opt = input
-        .peek(Token![?])
-        .then(|| input.parse::<Token![?]>())
-        .transpose()?
-        .is_some();
+    if input.peek(Token![?]) {
+        let q: Token![?] = input.parse()?;
+        return Err(err(
+            q.span(),
+            "`#[attr(name?)]` was removed in 0.5.0; `Option<T>` fields work directly with `#[attr(name)]`",
+        ));
+    }
     if !input.is_empty() {
         return Err(err(
             input.span(),
-            "expected #[attr(name)] or #[attr(name?)]",
+            "expected #[attr(name)] or #[attr(signals)]",
         ));
     }
-    Ok((key.clone(), classify_attr(&key, opt, span)?, opt))
+    let kind = classify_attr(&key, span)?;
+    if matches!(kind, AttrKind::Value(_) | AttrKind::Bool(_))
+        && !attr_allowed_on_tag(enclosing_tag, &key)
+    {
+        return Err(err(
+            span,
+            format!(
+                "attribute `{key}` is not valid on `<{}>`; use a valid attribute for this tag or `bluth::attr::custom(...)`",
+                enclosing_tag.tag_name()
+            ),
+        ));
+    }
+    Ok((key, kind, span))
 }
 
 fn parse_attr_name(input: ParseStream<'_>) -> syn::Result<(String, Span)> {
@@ -572,17 +1604,15 @@ fn parse_attr_name(input: ParseStream<'_>) -> syn::Result<(String, Span)> {
     Ok((name, span))
 }
 
-fn classify_attr(name: &str, optional: bool, span: Span) -> syn::Result<AttrKind> {
+fn classify_attr(name: &str, span: Span) -> syn::Result<AttrKind> {
     if name == "class" {
         return Ok(AttrKind::Class);
     }
+    if name == "signals" {
+        return Ok(AttrKind::Signals);
+    }
     if let Some(f) = bool_attr_fn(name) {
-        return (!optional).then_some(AttrKind::Bool(f)).ok_or_else(|| {
-            err(
-                span,
-                format!("boolean attribute `{name}` takes `bool`, not `Option`"),
-            )
-        });
+        return Ok(AttrKind::Bool(f));
     }
     if let Some(f) = value_attr_fn(name) {
         return Ok(AttrKind::Value(f));
@@ -613,7 +1643,7 @@ fn classify_attr(name: &str, optional: bool, span: Span) -> syn::Result<AttrKind
     Err(err(
         span,
         format!(
-            "unknown HTML attribute `{name}`; use a standard HTML5 attribute, `aria-*`, `data-*`, or `bluth::attr::custom(...)`"
+            "unknown HTML/SVG attribute `{name}`; use a standard HTML5/SVG attribute, `aria-*`, `data-*`, `signals`, or `bluth::attr::custom(...)`"
         ),
     ))
 }
@@ -625,7 +1655,17 @@ fn value_attr_fn(name: &str) -> Option<&'static str> {
         "as" => Some("as_"),
         "http-equiv" => Some("http_equiv"),
         "accept-charset" => Some("accept_charset"),
-        _ => VALUE_ATTRS.split_whitespace().find(|&a| a == name),
+        "viewBox" => Some("view_box"),
+        "preserveAspectRatio" => Some("preserve_aspect_ratio"),
+        "stroke-width" => Some("stroke_width"),
+        "stroke-linecap" => Some("stroke_linecap"),
+        "stroke-linejoin" => Some("stroke_linejoin"),
+        "stop-color" => Some("stop_color"),
+        "stop-opacity" => Some("stop_opacity"),
+        "clip-path" => Some("clip_path"),
+        "fill-rule" => Some("fill_rule"),
+        "clip-rule" => Some("clip_rule"),
+        _ => ALL_VALUE_ATTRS.iter().copied().find(|&a| a == name),
     }
 }
 
@@ -633,42 +1673,31 @@ fn bool_attr_fn(name: &str) -> Option<&'static str> {
     match name {
         "async" => Some("async_"),
         "loop" => Some("loop_"),
-        _ => BOOL_ATTRS.split_whitespace().find(|&a| a == name),
+        _ => ALL_BOOL_ATTRS.iter().copied().find(|&a| a == name),
     }
 }
 
 fn datastar_replacement(name: &str) -> Option<&'static str> {
-    let find = |table: &'static str, pred: fn(&str, &str) -> bool| {
-        table
-            .split_whitespace()
-            .filter_map(|p| p.split_once('='))
-            .find(|(k, _)| pred(name, k))
-            .map(|(_, v)| v)
-    };
-    find(DATASTAR_EXACT, |n, k| n == k).or_else(|| find(DATASTAR_PREFIX, |n, k| n.starts_with(k)))
-}
-
-fn unwrap_option(ty: &Type) -> Option<&Type> {
-    let Type::Path(tp) = ty else { return None };
-    let seg = tp
-        .qself
-        .is_none()
-        .then(|| tp.path.segments.last())
-        .flatten()?;
-    let PathArguments::AngleBracketed(ab) = &seg.arguments else {
-        return None;
-    };
-    (seg.ident == "Option" && ab.args.len() == 1).then(|| match ab.args.first()? {
-        GenericArgument::Type(inner) => Some(inner),
-        _ => None,
-    })?
+    DATASTAR_EXACT
+        .iter()
+        .find(|(k, _)| *k == name)
+        .or_else(|| DATASTAR_PREFIX.iter().find(|(k, _)| name.starts_with(*k)))
+        .map(|(_, v)| *v)
 }
 
 fn type_mentions_param(ty: &Type, params: &HashSet<&Ident>) -> bool {
     match ty {
         Type::Path(tp) => {
-            tp.qself.as_ref().is_some_and(|q| type_mentions_param(&q.ty, params))
-                || (tp.qself.is_none() && tp.path.leading_colon.is_none() && tp.path.segments.first().is_some_and(|s| params.contains(&s.ident)))
+            tp.qself
+                .as_ref()
+                .is_some_and(|q| type_mentions_param(&q.ty, params))
+                || (tp.qself.is_none()
+                    && tp.path.leading_colon.is_none()
+                    && tp
+                        .path
+                        .segments
+                        .first()
+                        .is_some_and(|s| params.contains(&s.ident)))
                 || tp.path.segments.iter().any(|s| match &s.arguments {
                     PathArguments::AngleBracketed(ab) => ab.args.iter().any(|a| match a {
                         GenericArgument::Type(t) => type_mentions_param(t, params),

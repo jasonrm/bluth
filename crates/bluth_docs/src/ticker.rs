@@ -1,11 +1,14 @@
-use axum::response::IntoResponse;
-use bluth::datastar::{PatchElements, PatchMode, SseStream, Target};
-use bluth::define_url;
 use std::time::Duration;
 
-define_url!(TickerUrl, "/ticker");
+use axum::response::IntoResponse;
+use bluth::Route;
+use bluth::datastar::{AsyncSse, PatchElements, PatchMode, SseSink, Target};
 
-pub const TICKER_TEXT: Target = Target("ticker-text");
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
+#[route(GET "/ticker")]
+pub struct TickerUrl;
+
+pub const TICKER_TEXT: Target = Target::new("ticker-text");
 
 pub struct Ticker;
 
@@ -13,7 +16,7 @@ impl Ticker {
     pub async fn stream() -> impl IntoResponse {
         let words = ["Hello", "World", "from", "Bluth"];
 
-        let stream = async_stream::stream! {
+        AsyncSse::new(async move |sink: SseSink| {
             let mut text = String::new();
 
             for (index, word) in words.into_iter().enumerate() {
@@ -23,14 +26,15 @@ impl Ticker {
                 }
                 text.push_str(word);
 
-                yield PatchElements {
+                sink.send(PatchElements {
                     selector: Some(TICKER_TEXT.selector()),
                     mode: PatchMode::Inner,
-                    ..PatchElements::new(text.clone())
-                };
+                    ..PatchElements::new(&text)
+                })
+                .await?;
             }
-        };
 
-        SseStream::new(stream)
+            Ok(())
+        })
     }
 }

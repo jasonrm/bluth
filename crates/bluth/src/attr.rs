@@ -1,7 +1,126 @@
 use std::borrow::Cow;
-use std::fmt::{self, Display};
+use std::fmt::{self, Display, NumBuffer};
 
 use crate::html::{Attrs, Either, EscapedAttr};
+
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be used as an HTML attribute value",
+    label = "`{Self}` does not implement `bluth::attr::AttrValue`",
+    note = "strings, numbers, `Option<T>`, routes, `fmt::from_fn`, and `format_args!` implement `AttrValue`; boolean HTML attributes require `bool`"
+)]
+pub trait AttrValue {
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result;
+}
+
+#[diagnostic::on_unimplemented(
+    message = "boolean HTML attribute requires `bool`, found `{Self}`",
+    label = "`{Self}` does not implement `bluth::attr::BoolAttrValue`",
+    note = "pass a `bool` (e.g. `disabled = true` or a `bool` field)"
+)]
+pub trait BoolAttrValue {
+    fn write_bool_attr(&self, name: &'static str, f: &mut fmt::Formatter<'_>) -> fmt::Result;
+}
+
+impl BoolAttrValue for bool {
+    fn write_bool_attr(&self, name: &'static str, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if *self {
+            write!(f, " {name}")?;
+        }
+        Ok(())
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl BoolAttrValue for &bool {
+    fn write_bool_attr(&self, name: &'static str, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (**self).write_bool_attr(name, f)
+    }
+}
+
+impl BoolAttrValue for ! {
+    fn write_bool_attr(&self, _name: &'static str, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {}
+    }
+}
+
+impl AttrValue for ! {
+    fn write_attr(&self, _name: &dyn Display, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {}
+    }
+}
+
+macro_rules! impl_attr_value_display {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl AttrValue for $ty {
+                fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    write!(f, " {name}=\"{}\"", EscapedAttr(self))
+                }
+            }
+        )+
+    };
+}
+
+impl_attr_value_display!(str, String, Cow<'_, str>, char, f32, f64, fmt::Arguments<'_>);
+
+macro_rules! impl_attr_value_int {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl AttrValue for $ty {
+                fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    let mut buf = NumBuffer::new();
+                    write!(f, " {name}=\"{}\"", self.format_into(&mut buf))
+                }
+            }
+        )+
+    };
+}
+
+impl_attr_value_int!(
+    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
+);
+
+impl<F> AttrValue for fmt::FromFn<F>
+where
+    F: Fn(&mut fmt::Formatter<'_>) -> fmt::Result,
+{
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " {name}=\"{}\"", EscapedAttr(self))
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<T: AttrValue + ?Sized> AttrValue for &T {
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (**self).write_attr(name, f)
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<T: AttrValue + ?Sized> AttrValue for Box<T> {
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (**self).write_attr(name, f)
+    }
+}
+
+#[diagnostic::do_not_recommend]
+impl<T: AttrValue> AttrValue for Option<T> {
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(value) = self {
+            value.write_attr(name, f)?;
+        }
+        Ok(())
+    }
+}
+
+impl<L: AttrValue, R: AttrValue> AttrValue for Either<L, R> {
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Either::Left(left) => left.write_attr(name, f),
+            Either::Right(right) => right.write_attr(name, f),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Attr<V> {
@@ -9,9 +128,9 @@ pub struct Attr<V> {
     pub value: V,
 }
 
-impl<V: Display> Attrs for Attr<V> {
+impl<V: AttrValue> Attrs for Attr<V> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, " {}=\"{}\"", self.name, EscapedAttr(&self.value))
+        self.value.write_attr(&self.name, f)
     }
 }
 
@@ -21,24 +140,21 @@ pub struct DynAttr<K, V> {
     pub value: V,
 }
 
-impl<K: Display, V: Display> Attrs for DynAttr<K, V> {
+impl<K: Display, V: AttrValue> Attrs for DynAttr<K, V> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, " {}=\"{}\"", self.name, EscapedAttr(&self.value))
+        self.value.write_attr(&self.name, f)
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BoolAttr {
+pub struct BoolAttr<B = bool> {
     pub name: &'static str,
-    pub enabled: bool,
+    pub enabled: B,
 }
 
-impl Attrs for BoolAttr {
+impl<B: BoolAttrValue> Attrs for BoolAttr<B> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.enabled {
-            write!(f, " {}", self.name)?;
-        }
-        Ok(())
+        self.enabled.write_bool_attr(self.name, f)
     }
 }
 
@@ -54,19 +170,19 @@ impl Display for PrefixedName {
     }
 }
 
-pub fn custom<V: Display>(name: &'static str, value: V) -> Attr<V> {
+pub fn custom<V: AttrValue>(name: &'static str, value: V) -> Attr<V> {
     Attr { name, value }
 }
 
-pub fn dynamic<K: Display, V: Display>(name: K, value: V) -> DynAttr<K, V> {
+pub fn dynamic<K: Display, V: AttrValue>(name: K, value: V) -> DynAttr<K, V> {
     DynAttr { name, value }
 }
 
-pub fn flag(name: &'static str, enabled: bool) -> BoolAttr {
+pub fn flag<B: BoolAttrValue>(name: &'static str, enabled: B) -> BoolAttr<B> {
     BoolAttr { name, enabled }
 }
 
-pub fn data<V: Display>(name: &'static str, value: V) -> DynAttr<PrefixedName, V> {
+pub fn data<V: AttrValue>(name: &'static str, value: V) -> DynAttr<PrefixedName, V> {
     DynAttr {
         name: PrefixedName {
             prefix: "data-",
@@ -76,7 +192,7 @@ pub fn data<V: Display>(name: &'static str, value: V) -> DynAttr<PrefixedName, V
     }
 }
 
-pub fn aria<V: Display>(name: &'static str, value: V) -> DynAttr<PrefixedName, V> {
+pub fn aria<V: AttrValue>(name: &'static str, value: V) -> DynAttr<PrefixedName, V> {
     DynAttr {
         name: PrefixedName {
             prefix: "aria-",
@@ -89,7 +205,7 @@ pub fn aria<V: Display>(name: &'static str, value: V) -> DynAttr<PrefixedName, V
 macro_rules! define_value_attrs {
     ($($fn_name:ident => $attr_name:literal),+ $(,)?) => {
         $(
-            pub fn $fn_name<V: Display>(value: V) -> Attr<V> {
+            pub fn $fn_name<V: AttrValue>(value: V) -> Attr<V> {
                 Attr {
                     name: $attr_name,
                     value,
@@ -102,7 +218,7 @@ macro_rules! define_value_attrs {
 macro_rules! define_bool_attrs {
     ($($fn_name:ident => $attr_name:literal),+ $(,)?) => {
         $(
-            pub fn $fn_name(enabled: bool) -> BoolAttr {
+            pub fn $fn_name<B: BoolAttrValue>(enabled: B) -> BoolAttr<B> {
                 BoolAttr {
                     name: $attr_name,
                     enabled,
@@ -173,6 +289,37 @@ define_value_attrs!(
     srcset => "srcset",
     start => "start",
     wrap => "wrap",
+    // SVG attributes
+    view_box => "viewBox",
+    xmlns => "xmlns",
+    d => "d",
+    fill => "fill",
+    stroke => "stroke",
+    stroke_width => "stroke-width",
+    stroke_linecap => "stroke-linecap",
+    stroke_linejoin => "stroke-linejoin",
+    cx => "cx",
+    cy => "cy",
+    r => "r",
+    rx => "rx",
+    ry => "ry",
+    x => "x",
+    y => "y",
+    x1 => "x1",
+    y1 => "y1",
+    x2 => "x2",
+    y2 => "y2",
+    points => "points",
+    transform => "transform",
+    opacity => "opacity",
+    preserve_aspect_ratio => "preserveAspectRatio",
+    offset => "offset",
+    stop_color => "stop-color",
+    stop_opacity => "stop-opacity",
+    clip_path => "clip-path",
+    mask => "mask",
+    fill_rule => "fill-rule",
+    clip_rule => "clip-rule",
 );
 
 define_bool_attrs!(
@@ -202,13 +349,13 @@ define_bool_attrs!(
     reversed => "reversed",
 );
 
-pub struct ClassWriter<'a, 'b> {
+pub struct ClassList<'a, 'b> {
     f: &'a mut fmt::Formatter<'b>,
     wrote: bool,
 }
 
-impl ClassWriter<'_, '_> {
-    pub fn write_token(&mut self, token: &str) -> fmt::Result {
+impl ClassList<'_, '_> {
+    pub fn push(&mut self, token: &str) -> fmt::Result {
         let token = token.trim();
         if !token.is_empty() {
             let prefix = if self.wrote { " " } else { " class=\"" };
@@ -219,8 +366,13 @@ impl ClassWriter<'_, '_> {
     }
 }
 
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be used as CSS class tokens",
+    label = "`{Self}` does not implement `bluth::ClassTokens`",
+    note = "pass `&str`, `String`, `Option<T>`, slices/arrays, or tuples of class tokens"
+)]
 pub trait ClassTokens {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result;
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -232,17 +384,23 @@ pub fn classes<T: ClassTokens>(tokens: T) -> Classes<T> {
 
 impl<T: ClassTokens> Attrs for Classes<T> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut w = ClassWriter { f, wrote: false };
-        self.0.write_class_tokens(&mut w)?;
-        if w.wrote {
-            w.f.write_str("\"")?;
+        let mut list = ClassList { f, wrote: false };
+        self.0.write_class_tokens(&mut list)?;
+        if list.wrote {
+            list.f.write_str("\"")?;
         }
         Ok(())
     }
 }
 
+impl ClassTokens for ! {
+    fn write_class_tokens(&self, _list: &mut ClassList<'_, '_>) -> fmt::Result {
+        match *self {}
+    }
+}
+
 impl ClassTokens for () {
-    fn write_class_tokens(&self, _w: &mut ClassWriter<'_, '_>) -> fmt::Result {
+    fn write_class_tokens(&self, _list: &mut ClassList<'_, '_>) -> fmt::Result {
         Ok(())
     }
 }
@@ -251,8 +409,8 @@ macro_rules! impl_class_str {
     ($($ty:ty),+) => {
         $(
             impl ClassTokens for $ty {
-                fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-                    w.write_token(self)
+                fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+                    list.push(self)
                 }
             }
         )+
@@ -260,74 +418,82 @@ macro_rules! impl_class_str {
 }
 impl_class_str!(str, String, Cow<'_, str>);
 
+#[diagnostic::do_not_recommend]
 impl<T: ClassTokens + ?Sized> ClassTokens for &T {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-        (**self).write_class_tokens(w)
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+        (**self).write_class_tokens(list)
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<T: ClassTokens + ?Sized> ClassTokens for Box<T> {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-        (**self).write_class_tokens(w)
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+        (**self).write_class_tokens(list)
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<T: ClassTokens> ClassTokens for Option<T> {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
         if let Some(tokens) = self {
-            tokens.write_class_tokens(w)?;
+            tokens.write_class_tokens(list)?;
         }
         Ok(())
     }
 }
 
 impl<L: ClassTokens, R: ClassTokens> ClassTokens for Either<L, R> {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
         match self {
-            Either::Left(l) => l.write_class_tokens(w),
-            Either::Right(r) => r.write_class_tokens(w),
+            Either::Left(l) => l.write_class_tokens(list),
+            Either::Right(r) => r.write_class_tokens(list),
         }
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<T: ClassTokens> ClassTokens for [T] {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
         for tokens in self {
-            tokens.write_class_tokens(w)?;
+            tokens.write_class_tokens(list)?;
         }
         Ok(())
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<T: ClassTokens, const N: usize> ClassTokens for [T; N] {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-        self.as_slice().write_class_tokens(w)
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+        self.as_slice().write_class_tokens(list)
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<T: ClassTokens> ClassTokens for Vec<T> {
-    fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-        self.as_slice().write_class_tokens(w)
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+        self.as_slice().write_class_tokens(list)
     }
 }
 
 macro_rules! impl_class_tuples {
     ($name:ident) => {
+        #[diagnostic::do_not_recommend]
         #[allow(non_snake_case)]
         impl<$name: ClassTokens> ClassTokens for ($name,) {
-            fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
-                self.0.write_class_tokens(w)
+            fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+                self.0.write_class_tokens(list)
             }
         }
     };
     ($first:ident, $($rest:ident),+) => {
         impl_class_tuples!($($rest),+);
+        #[diagnostic::do_not_recommend]
         #[allow(non_snake_case)]
         impl<$first: ClassTokens, $($rest: ClassTokens),+> ClassTokens for ($first, $($rest),+) {
-            fn write_class_tokens(&self, w: &mut ClassWriter<'_, '_>) -> fmt::Result {
+            fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
                 let ($first, $($rest),+) = self;
-                $first.write_class_tokens(w)?;
-                $($rest.write_class_tokens(w)?;)+
+                $first.write_class_tokens(list)?;
+                $($rest.write_class_tokens(list)?;)+
                 Ok(())
             }
         }

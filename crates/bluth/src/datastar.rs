@@ -8,31 +8,244 @@ use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
 #[cfg(feature = "axum")]
 use futures_core::Stream;
-#[cfg(feature = "axum")]
-use std::convert::Infallible;
+use std::borrow::Cow;
 use std::fmt::{self, Display, Write};
+use std::marker::PhantomData;
+#[cfg(feature = "axum")]
+use std::mem::DropGuard;
 #[cfg(feature = "axum")]
 use std::pin::Pin;
 #[cfg(feature = "axum")]
 use std::task::{Context, Poll};
 use std::time::Duration;
-use strum::AsRefStr;
 
-use crate::Error;
-use crate::attr::{Attr, BoolAttr, DynAttr, PrefixedName};
+use crate::attr::{Attr, AttrValue, BoolAttr, DynAttr, PrefixedName};
 use crate::html::{Attrs, Either, EscapedAttr, Html, Rendered};
-use crate::signal::{SignalEntry, SignalKey, SignalMap, SignalRef, Signals};
+use crate::route::{MethodRoute, Route};
+use crate::signal::{
+    Assign, ExprDisplay, RawExpr, SignalExpr, SignalJson, SignalKey, SignalMap, SignalPatch,
+    Signals, write_json_value,
+};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Target(pub &'static str);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Selector {
+    Id(&'static str),
+    Css(Cow<'static, str>),
+}
 
-impl Target {
-    pub fn id(&self) -> Attr<&'static str> {
-        crate::attr::id(self.0)
+impl Selector {
+    pub const fn id(name: &'static str) -> Self {
+        Self::Id(name)
     }
 
-    pub fn selector(&self) -> String {
-        format!("#{}", self.0)
+    pub const fn css(selector: &'static str) -> Self {
+        Self::Css(Cow::Borrowed(selector))
+    }
+}
+
+impl Display for Selector {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Id(name) => write!(f, "#{name}"),
+            Self::Css(selector) => f.write_str(selector),
+        }
+    }
+}
+
+pub trait TargetSelector {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
+}
+
+impl TargetSelector for Selector {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
+impl TargetSelector for &str {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self)
+    }
+}
+
+impl TargetSelector for String {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self)
+    }
+}
+
+impl TargetSelector for Cow<'_, str> {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self)
+    }
+}
+
+pub struct Target<C = ()> {
+    pub name: &'static str,
+    component: PhantomData<fn() -> C>,
+}
+
+impl<C> Target<C> {
+    pub const fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            component: PhantomData,
+        }
+    }
+
+    pub const fn id(&self) -> Attr<&'static str> {
+        Attr {
+            name: "id",
+            value: self.name,
+        }
+    }
+
+    pub const fn selector(&self) -> Selector {
+        Selector::Id(self.name)
+    }
+}
+
+impl<C> Copy for Target<C> {}
+
+impl<C> Clone for Target<C> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<C> fmt::Debug for Target<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Target").field(&self.name).finish()
+    }
+}
+
+impl<C> PartialEq for Target<C> {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+impl<C> Eq for Target<C> {}
+
+impl<C> Attrs for Target<C> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " id=\"{}\"", EscapedAttr(self.name))
+    }
+}
+
+impl<C> TargetSelector for Target<C> {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "#{}", self.name)
+    }
+}
+
+pub struct KeyedTarget<K, C = ()> {
+    pub prefix: &'static str,
+    marker: PhantomData<fn(K) -> C>,
+}
+
+impl<K, C> KeyedTarget<K, C> {
+    pub const fn new(prefix: &'static str) -> Self {
+        Self {
+            prefix,
+            marker: PhantomData,
+        }
+    }
+
+    pub const fn at(&self, key: K) -> TargetKey<K, C> {
+        TargetKey {
+            prefix: self.prefix,
+            key,
+            component: PhantomData,
+        }
+    }
+}
+
+impl<K, C> Copy for KeyedTarget<K, C> {}
+
+impl<K, C> Clone for KeyedTarget<K, C> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K, C> fmt::Debug for KeyedTarget<K, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("KeyedTarget").field(&self.prefix).finish()
+    }
+}
+
+pub struct TargetKey<K, C = ()> {
+    pub prefix: &'static str,
+    pub key: K,
+    component: PhantomData<fn() -> C>,
+}
+
+impl<K: Copy, C> Copy for TargetKey<K, C> {}
+
+impl<K: Clone, C> Clone for TargetKey<K, C> {
+    fn clone(&self) -> Self {
+        Self {
+            prefix: self.prefix,
+            key: self.key.clone(),
+            component: PhantomData,
+        }
+    }
+}
+
+impl<K: fmt::Debug, C> fmt::Debug for TargetKey<K, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TargetKey")
+            .field("prefix", &self.prefix)
+            .field("key", &self.key)
+            .finish()
+    }
+}
+
+impl<K: PartialEq, C> PartialEq for TargetKey<K, C> {
+    fn eq(&self, other: &Self) -> bool {
+        self.prefix == other.prefix && self.key == other.key
+    }
+}
+
+impl<K: Eq, C> Eq for TargetKey<K, C> {}
+
+impl<K: Display, C> Attrs for TargetKey<K, C> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            " id=\"{}{}\"",
+            EscapedAttr(self.prefix),
+            EscapedAttr(&self.key)
+        )
+    }
+}
+
+impl<K: Display, C> TargetSelector for TargetKey<K, C> {
+    fn write_selector(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "#{}{}", self.prefix, self.key)
+    }
+}
+
+pub trait PatchTarget<C>: TargetSelector {}
+
+impl<C> PatchTarget<C> for Target<C> {}
+impl<K: Display, C> PatchTarget<C> for TargetKey<K, C> {}
+
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be used as a Datastar action",
+    label = "`{Self}` does not implement `bluth::datastar::IntoAction`",
+    note = "pass a `#[derive(Route)]` with an HTTP method, `Action::Get/Post/Put/Patch/Delete(...)`, `ActionRequest`, `Assign(key, value)`, or `RawExpr(...)`"
+)]
+pub trait IntoAction {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
+}
+
+struct ActionDisplay<'a, A: ?Sized>(&'a A);
+
+impl<A: IntoAction + ?Sized> Display for ActionDisplay<'_, A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.write_action(f)
     }
 }
 
@@ -57,9 +270,193 @@ impl<P: Display> Display for Action<P> {
     }
 }
 
+impl<P: Display> IntoAction for Action<P> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetryStrategy {
+    Auto,
+    Error,
+    Always,
+    Never,
+}
+
+impl RetryStrategy {
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Error => "error",
+            Self::Always => "always",
+            Self::Never => "never",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ActionOptions {
+    pub content_type: Option<&'static str>,
+    pub filter_signals_include: Option<&'static str>,
+    pub filter_signals_exclude: Option<&'static str>,
+    pub open_when_hidden: bool,
+    pub retry: Option<RetryStrategy>,
+    pub retry_interval: Option<Duration>,
+    pub retry_max_count: Option<u32>,
+}
+
+impl ActionOptions {
+    pub const fn is_empty(&self) -> bool {
+        self.content_type.is_none()
+            && self.filter_signals_include.is_none()
+            && self.filter_signals_exclude.is_none()
+            && !self.open_when_hidden
+            && self.retry.is_none()
+            && self.retry_interval.is_none()
+            && self.retry_max_count.is_none()
+    }
+
+    fn write_js(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut wrote = false;
+        let sep = |f: &mut fmt::Formatter<'_>, wrote: &mut bool| -> fmt::Result {
+            if *wrote {
+                f.write_str(", ")?;
+            }
+            *wrote = true;
+            Ok(())
+        };
+        f.write_str("{")?;
+        if let Some(ct) = self.content_type {
+            sep(f, &mut wrote)?;
+            f.write_str("contentType: ")?;
+            write_json_value(ct, f)?;
+        }
+        if self.filter_signals_include.is_some() || self.filter_signals_exclude.is_some() {
+            sep(f, &mut wrote)?;
+            f.write_str("filterSignals: {")?;
+            let mut inner = false;
+            if let Some(inc) = self.filter_signals_include {
+                write!(f, "include: /{inc}/")?;
+                inner = true;
+            }
+            if let Some(exc) = self.filter_signals_exclude {
+                if inner {
+                    f.write_str(", ")?;
+                }
+                write!(f, "exclude: /{exc}/")?;
+            }
+            f.write_str("}")?;
+        }
+        if self.open_when_hidden {
+            sep(f, &mut wrote)?;
+            f.write_str("openWhenHidden: true")?;
+        }
+        if let Some(retry) = self.retry {
+            sep(f, &mut wrote)?;
+            write!(f, "retry: '{}'", retry.as_str())?;
+        }
+        if let Some(interval) = self.retry_interval {
+            sep(f, &mut wrote)?;
+            write!(f, "retryInterval: {}", interval.as_millis())?;
+        }
+        if let Some(max) = self.retry_max_count {
+            sep(f, &mut wrote)?;
+            write!(f, "retryMaxCount: {max}")?;
+        }
+        f.write_str("}")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActionRequest<R> {
+    pub route: R,
+    pub options: ActionOptions,
+}
+
+impl<R: MethodRoute> ActionRequest<R> {
+    pub const fn new(route: R, options: ActionOptions) -> Self {
+        Self { route, options }
+    }
+}
+
+impl<R: MethodRoute> Display for ActionRequest<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}('{}", R::METHOD.datastar_fn(), self.route)?;
+        if self.options.is_empty() {
+            f.write_str("')")
+        } else {
+            f.write_str("', ")?;
+            self.options.write_js(f)?;
+            f.write_str(")")
+        }
+    }
+}
+
+impl<R: MethodRoute> IntoAction for ActionRequest<R> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
+impl<R: MethodRoute> IntoAction for R {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}('{}')", R::METHOD.datastar_fn(), self)
+    }
+}
+
+impl<T, V: crate::signal::SignalValue<T>> IntoAction for Assign<T, V> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+impl<V: Display> IntoAction for RawExpr<V> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Event {
+    Click,
+    Submit,
+    Input,
+    Change,
+    Keydown,
+    Keyup,
+    Focus,
+    Blur,
+    Load,
+    Custom(&'static str),
+}
+
+impl Event {
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Click => "click",
+            Self::Submit => "submit",
+            Self::Input => "input",
+            Self::Change => "change",
+            Self::Keydown => "keydown",
+            Self::Keyup => "keyup",
+            Self::Focus => "focus",
+            Self::Blur => "blur",
+            Self::Load => "load",
+            Self::Custom(name) => name,
+        }
+    }
+}
+
+impl Display for Event {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct On<V> {
-    pub event: &'static str,
+    pub event: Event,
     pub action: V,
     pub prevent: bool,
     pub stop: bool,
@@ -67,13 +464,21 @@ pub struct On<V> {
     pub outside: bool,
     pub window: bool,
     pub document: bool,
+    pub capture: bool,
+    pub passive: bool,
+    pub case: Option<&'static str>,
+    pub delay: Option<Duration>,
     pub debounce: Option<Duration>,
+    pub debounce_leading: bool,
+    pub debounce_notrail: bool,
     pub throttle: Option<Duration>,
+    pub throttle_noleading: bool,
+    pub throttle_trail: bool,
     pub view_transition: bool,
 }
 
 impl<V> On<V> {
-    pub fn new(event: &'static str, action: V) -> Self {
+    pub const fn new(event: Event, action: V) -> Self {
         Self {
             event,
             action,
@@ -83,14 +488,22 @@ impl<V> On<V> {
             outside: false,
             window: false,
             document: false,
+            capture: false,
+            passive: false,
+            case: None,
+            delay: None,
             debounce: None,
+            debounce_leading: false,
+            debounce_notrail: false,
             throttle: None,
+            throttle_noleading: false,
+            throttle_trail: false,
             view_transition: false,
         }
     }
 }
 
-impl<V: Display> Attrs for On<V> {
+impl<V: IntoAction> Attrs for On<V> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, " data-on:{}", self.event)?;
         if self.prevent {
@@ -111,6 +524,122 @@ impl<V: Display> Attrs for On<V> {
         if self.document {
             f.write_str("__document")?;
         }
+        if self.capture {
+            f.write_str("__capture")?;
+        }
+        if self.passive {
+            f.write_str("__passive")?;
+        }
+        if let Some(case) = self.case {
+            write!(f, "__case.{case}")?;
+        }
+        if let Some(duration) = self.delay {
+            f.write_str("__delay.")?;
+            write_duration(f, duration)?;
+        }
+        if let Some(duration) = self.debounce {
+            f.write_str("__debounce.")?;
+            write_duration(f, duration)?;
+            if self.debounce_leading {
+                f.write_str(".leading")?;
+            }
+            if self.debounce_notrail {
+                f.write_str(".notrail")?;
+            }
+        }
+        if let Some(duration) = self.throttle {
+            f.write_str("__throttle.")?;
+            write_duration(f, duration)?;
+            if self.throttle_noleading {
+                f.write_str(".noleading")?;
+            }
+            if self.throttle_trail {
+                f.write_str(".trail")?;
+            }
+        }
+        if self.view_transition {
+            f.write_str("__viewtransition")?;
+        }
+        write!(f, "=\"{}\"", EscapedAttr(ActionDisplay(&self.action)))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnInterval<V> {
+    pub duration: Duration,
+    pub action: V,
+    pub leading: bool,
+    pub view_transition: bool,
+}
+
+impl<V> OnInterval<V> {
+    pub const fn new(duration: Duration, action: V) -> Self {
+        Self {
+            duration,
+            action,
+            leading: false,
+            view_transition: false,
+        }
+    }
+}
+
+impl<V: IntoAction> Attrs for OnInterval<V> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(" data-on-interval__duration.")?;
+        write_duration(f, self.duration)?;
+        if self.leading {
+            f.write_str(".leading")?;
+        }
+        if self.view_transition {
+            f.write_str("__viewtransition")?;
+        }
+        write!(f, "=\"{}\"", EscapedAttr(ActionDisplay(&self.action)))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnIntersect<V> {
+    pub action: V,
+    pub once: bool,
+    pub half: bool,
+    pub full: bool,
+    pub delay: Option<Duration>,
+    pub debounce: Option<Duration>,
+    pub throttle: Option<Duration>,
+    pub view_transition: bool,
+}
+
+impl<V> OnIntersect<V> {
+    pub const fn new(action: V) -> Self {
+        Self {
+            action,
+            once: false,
+            half: false,
+            full: false,
+            delay: None,
+            debounce: None,
+            throttle: None,
+            view_transition: false,
+        }
+    }
+}
+
+impl<V: IntoAction> Attrs for OnIntersect<V> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(" data-on-intersect")?;
+        if self.once {
+            f.write_str("__once")?;
+        }
+        if self.half {
+            f.write_str("__half")?;
+        }
+        if self.full {
+            f.write_str("__full")?;
+        }
+        if let Some(duration) = self.delay {
+            f.write_str("__delay.")?;
+            write_duration(f, duration)?;
+        }
         if let Some(duration) = self.debounce {
             f.write_str("__debounce.")?;
             write_duration(f, duration)?;
@@ -122,38 +651,7 @@ impl<V: Display> Attrs for On<V> {
         if self.view_transition {
             f.write_str("__viewtransition")?;
         }
-        write!(f, "=\"{}\"", EscapedAttr(&self.action))
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OnInterval {
-    pub duration: Duration,
-    pub leading: bool,
-    pub view_transition: bool,
-}
-
-impl OnInterval {
-    pub fn new(duration: Duration) -> Self {
-        Self {
-            duration,
-            leading: false,
-            view_transition: false,
-        }
-    }
-}
-
-impl Display for OnInterval {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("data-on-interval__duration.")?;
-        write_duration(f, self.duration)?;
-        if self.leading {
-            f.write_str(".leading")?;
-        }
-        if self.view_transition {
-            f.write_str("__viewtransition")?;
-        }
-        Ok(())
+        write!(f, "=\"{}\"", EscapedAttr(ActionDisplay(&self.action)))
     }
 }
 
@@ -166,127 +664,222 @@ fn write_duration(f: &mut fmt::Formatter<'_>, duration: Duration) -> fmt::Result
     }
 }
 
-pub fn signals(map: SignalMap) -> Attr<SignalMap> {
+pub const fn signals<S: Signals>(state: S) -> SignalJson<S> {
+    SignalJson(state)
+}
+
+pub const fn signal_map(map: SignalMap) -> Attr<SignalMap> {
     Attr {
         name: "data-signals",
         value: map,
     }
 }
 
-pub fn signals_of<S: Signals>(state: &S) -> Result<Attr<SignalMap>, Error> {
-    Ok(signals(state.signal_map()?))
-}
-
-pub fn bind<T>(key: SignalKey<T>) -> Attr<&'static str> {
+pub const fn bind<T>(key: SignalKey<T>) -> Attr<&'static str> {
     Attr {
         name: "data-bind",
         value: key.name,
     }
 }
 
-pub fn indicator<T>(key: SignalKey<T>) -> Attr<&'static str> {
+pub const fn indicator<T>(key: SignalKey<T>) -> Attr<&'static str> {
     Attr {
         name: "data-indicator",
         value: key.name,
     }
 }
 
-pub fn text<T>(key: SignalKey<T>) -> Attr<SignalRef> {
+pub const fn text<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
     Attr {
         name: "data-text",
-        value: key.reference(),
+        value: ExprDisplay(expr),
     }
 }
 
-pub fn text_expr<V: Display>(expr: V) -> Attr<V> {
-    Attr {
-        name: "data-text",
-        value: expr,
-    }
-}
-
-pub fn show<T>(key: SignalKey<T>) -> Attr<SignalRef> {
+pub const fn show<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
     Attr {
         name: "data-show",
-        value: key.reference(),
+        value: ExprDisplay(expr),
     }
 }
 
-pub fn show_expr<V: Display>(expr: V) -> Attr<V> {
-    Attr {
-        name: "data-show",
-        value: expr,
-    }
-}
-
-pub fn class_when<V: Display>(class_name: &'static str, expr: V) -> DynAttr<PrefixedName, V> {
+pub const fn class_when<E: SignalExpr>(
+    class_name: &'static str,
+    expr: E,
+) -> DynAttr<PrefixedName, ExprDisplay<E>> {
     DynAttr {
         name: PrefixedName {
             prefix: "data-class:",
             name: class_name,
         },
-        value: expr,
+        value: ExprDisplay(expr),
     }
 }
 
-pub fn init<V: Display>(action: V) -> Attr<V> {
-    Attr {
-        name: "data-init",
-        value: action,
-    }
-}
-
-pub fn on_interval<V: Display>(interval: OnInterval, action: V) -> DynAttr<OnInterval, V> {
+pub const fn attr<E: SignalExpr>(
+    attr_name: &'static str,
+    expr: E,
+) -> DynAttr<PrefixedName, ExprDisplay<E>> {
     DynAttr {
-        name: interval,
-        value: action,
+        name: PrefixedName {
+            prefix: "data-attr:",
+            name: attr_name,
+        },
+        value: ExprDisplay(expr),
     }
 }
 
-pub fn computed<V: Display>(name: &'static str, expr: V) -> DynAttr<PrefixedName, V> {
+pub const fn style<E: SignalExpr>(
+    property: &'static str,
+    expr: E,
+) -> DynAttr<PrefixedName, ExprDisplay<E>> {
+    DynAttr {
+        name: PrefixedName {
+            prefix: "data-style:",
+            name: property,
+        },
+        value: ExprDisplay(expr),
+    }
+}
+
+pub const fn ref_(name: &'static str) -> Attr<&'static str> {
+    Attr {
+        name: "data-ref",
+        value: name,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Init<A>(pub A);
+
+impl<A: IntoAction> Attrs for Init<A> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " data-init=\"{}\"", EscapedAttr(ActionDisplay(&self.0)))
+    }
+}
+
+pub const fn init<A: IntoAction>(action: A) -> Init<A> {
+    Init(action)
+}
+
+pub const fn computed<E: SignalExpr>(
+    name: &'static str,
+    expr: E,
+) -> DynAttr<PrefixedName, ExprDisplay<E>> {
     DynAttr {
         name: PrefixedName {
             prefix: "data-computed:",
             name,
         },
-        value: expr,
+        value: ExprDisplay(expr),
     }
 }
 
-pub fn effect<V: Display>(expr: V) -> Attr<V> {
+pub const fn effect<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
     Attr {
         name: "data-effect",
-        value: expr,
+        value: ExprDisplay(expr),
     }
 }
 
-pub fn ignore(enabled: bool) -> BoolAttr {
+pub const fn ignore(enabled: bool) -> BoolAttr {
     BoolAttr {
         name: "data-ignore",
         enabled,
     }
 }
 
-pub fn ignore_morph(enabled: bool) -> BoolAttr {
+pub const fn ignore_morph(enabled: bool) -> BoolAttr {
     BoolAttr {
         name: "data-ignore-morph",
         enabled,
     }
 }
 
-pub fn preserve_attr<V: Display>(value: V) -> Attr<V> {
+pub const fn preserve_attr<V: AttrValue>(value: V) -> Attr<V> {
     Attr {
         name: "data-preserve-attr",
         value,
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ErrorText(pub SignalKey<Option<String>>);
+
+impl Attrs for ErrorText {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " data-show=\"${0}\" data-text=\"${0}\"", self.0.name)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LoadTrigger {
+    #[default]
+    Init,
+    Visible,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Deferred<C, R, F = ()> {
+    pub target: Target<C>,
+    pub route: R,
+    pub trigger: LoadTrigger,
+    pub fallback: F,
+}
+
+impl<C, R, F> Deferred<C, R, F> {
+    pub const fn new(target: Target<C>, route: R, fallback: F) -> Self {
+        Self {
+            target,
+            route,
+            trigger: LoadTrigger::Init,
+            fallback,
+        }
+    }
+}
+
+impl<C, R: IntoAction, F: Html> Html for Deferred<C, R, F> {
+    fn write_html(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<div")?;
+        self.target.write_attrs(f)?;
+        match self.trigger {
+            LoadTrigger::Init => {
+                write!(f, " data-init=\"{}\"", EscapedAttr(ActionDisplay(&self.route)))?;
+            }
+            LoadTrigger::Visible => {
+                write!(
+                    f,
+                    " data-on-intersect__once=\"{}\"",
+                    EscapedAttr(ActionDisplay(&self.route))
+                )?;
+            }
+        }
+        f.write_str(">")?;
+        self.fallback.write_html(f)?;
+        f.write_str("</div>")
+    }
+
+    fn size_hint(&self) -> usize {
+        self.target.name.len() + 36 + self.fallback.size_hint()
+    }
+}
+
+impl<C, R: IntoAction, F: Html> Display for Deferred<C, R, F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_html(f)
+    }
+}
+
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be sent as a Datastar SSE event",
+    label = "`{Self}` does not implement `bluth::datastar::SseEvent`",
+    note = "use `PatchElements`, `RemoveElements`, `PatchSignals`, `Redirect`, or a tuple of SSE events"
+)]
 pub trait SseEvent {
     fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatchMode {
     Outer,
     Inner,
@@ -298,22 +891,58 @@ pub enum PatchMode {
     Remove,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
+impl PatchMode {
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Outer => "outer",
+            Self::Inner => "inner",
+            Self::Replace => "replace",
+            Self::Prepend => "prepend",
+            Self::Append => "append",
+            Self::Before => "before",
+            Self::After => "after",
+            Self::Remove => "remove",
+        }
+    }
+}
+
+impl Display for PatchMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatchNamespace {
     Svg,
     MathML,
 }
 
-pub struct PatchElements<T> {
-    pub selector: Option<String>,
+impl PatchNamespace {
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Svg => "svg",
+            Self::MathML => "mathml",
+        }
+    }
+}
+
+impl Display for PatchNamespace {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+pub struct PatchElements<T, S = Selector> {
+    pub selector: Option<S>,
     pub mode: PatchMode,
     pub namespace: Option<PatchNamespace>,
     pub view_transition: bool,
     pub elements: T,
 }
 
-impl<T: Html> PatchElements<T> {
-    pub fn new(elements: T) -> Self {
+impl<T: Html> PatchElements<T, Selector> {
+    pub const fn new(elements: T) -> Self {
         Self {
             selector: None,
             mode: PatchMode::Outer,
@@ -324,20 +953,34 @@ impl<T: Html> PatchElements<T> {
     }
 }
 
-impl<T: Html> SseEvent for PatchElements<T> {
+impl<T: Html, S: PatchTarget<T>> PatchElements<T, S> {
+    pub const fn at(target: S, elements: T) -> Self {
+        Self {
+            selector: Some(target),
+            mode: PatchMode::Outer,
+            namespace: None,
+            view_transition: false,
+            elements,
+        }
+    }
+}
+
+impl<T: Html, S: TargetSelector> SseEvent for PatchElements<T, S> {
     fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "event: datastar-patch-elements")?;
 
         if let Some(ref selector) = self.selector {
-            writeln!(f, "data: selector {selector}")?;
+            f.write_str("data: selector ")?;
+            selector.write_selector(f)?;
+            writeln!(f)?;
         }
 
         if self.mode != PatchMode::Outer {
-            writeln!(f, "data: mode {}", self.mode.as_ref())?;
+            writeln!(f, "data: mode {}", self.mode.as_str())?;
         }
 
         if let Some(namespace) = self.namespace {
-            writeln!(f, "data: namespace {}", namespace.as_ref())?;
+            writeln!(f, "data: namespace {}", namespace.as_str())?;
         }
 
         if self.view_transition {
@@ -358,64 +1001,130 @@ impl<T: Html> SseEvent for PatchElements<T> {
     }
 }
 
-impl<T: Html> Display for PatchElements<T> {
+impl<T: Html, S: TargetSelector> Display for PatchElements<T, S> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_event(f)
     }
 }
 
 #[cfg(feature = "axum")]
-impl<T: Html> IntoResponse for PatchElements<T> {
+impl<T: Html, S: TargetSelector> IntoResponse for PatchElements<T, S> {
     fn into_response(self) -> Response {
         SseEvents(self).into_response()
     }
 }
 
-pub struct PatchSignals {
-    pub only_if_missing: bool,
-    pub signals: SignalMap,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RemoveElements<S = Selector> {
+    pub selector: S,
+    pub view_transition: bool,
 }
 
-impl PatchSignals {
-    pub fn new(signals: SignalMap) -> Self {
+impl<S: TargetSelector> RemoveElements<S> {
+    pub const fn new(selector: S) -> Self {
+        Self {
+            selector,
+            view_transition: false,
+        }
+    }
+}
+
+impl<S: TargetSelector> SseEvent for RemoveElements<S> {
+    fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "event: datastar-patch-elements")?;
+        f.write_str("data: selector ")?;
+        self.selector.write_selector(f)?;
+        writeln!(f)?;
+        writeln!(f, "data: mode remove")?;
+        if self.view_transition {
+            writeln!(f, "data: useViewTransition true")?;
+        }
+        writeln!(f)
+    }
+}
+
+impl<S: TargetSelector> Display for RemoveElements<S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_event(f)
+    }
+}
+
+#[cfg(feature = "axum")]
+impl<S: TargetSelector> IntoResponse for RemoveElements<S> {
+    fn into_response(self) -> Response {
+        SseEvents(self).into_response()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PatchSignals<P = SignalMap> {
+    pub only_if_missing: bool,
+    pub signals: P,
+}
+
+impl<P: SignalPatch> PatchSignals<P> {
+    pub const fn new(signals: P) -> Self {
         Self {
             only_if_missing: false,
             signals,
         }
     }
-
-    pub fn from_entries(entries: Vec<SignalEntry>) -> Self {
-        Self::new(SignalMap::from_entries(entries))
-    }
-
-    pub fn from_signals<S: Signals>(signals: &S) -> Result<Self, Error> {
-        Ok(Self::new(signals.signal_map()?))
-    }
 }
 
-impl SseEvent for PatchSignals {
+impl<P: SignalPatch> SseEvent for PatchSignals<P> {
     fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "event: datastar-patch-signals")?;
 
         if self.only_if_missing {
-            writeln!(f, "data: onlyIfMissing {}", self.only_if_missing)?;
+            writeln!(f, "data: onlyIfMissing true")?;
         }
 
-        writeln!(f, "data: signals {}", self.signals)?;
+        f.write_str("data: signals ")?;
+        self.signals.write_signal_object(f)?;
+        writeln!(f)?;
         writeln!(f)?;
 
         Ok(())
     }
 }
 
-impl Display for PatchSignals {
+impl<P: SignalPatch> Display for PatchSignals<P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_event(f)
     }
 }
 
 #[cfg(feature = "axum")]
-impl IntoResponse for PatchSignals {
+impl<P: SignalPatch> IntoResponse for PatchSignals<P> {
+    fn into_response(self) -> Response {
+        SseEvents(self).into_response()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Redirect<R>(pub R);
+
+impl<R: Route> SseEvent for Redirect<R> {
+    fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let url = self.0.path();
+        writeln!(f, "event: datastar-patch-elements")?;
+        writeln!(f, "data: selector body")?;
+        writeln!(f, "data: mode append")?;
+        f.write_str("data: elements <script data-effect=\"el.remove()\">window.location = ")?;
+        write_json_value(&url, f)?;
+        writeln!(f, ";</script>")?;
+        writeln!(f)
+    }
+}
+
+impl<R: Route> Display for Redirect<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_event(f)
+    }
+}
+
+#[cfg(feature = "axum")]
+impl<R: Route> IntoResponse for Redirect<R> {
     fn into_response(self) -> Response {
         SseEvents(self).into_response()
     }
@@ -444,18 +1153,26 @@ impl<T: SseEvent> IntoResponse for SseEvents<T> {
     }
 }
 
+impl SseEvent for ! {
+    fn write_event(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {}
+    }
+}
+
 impl SseEvent for () {
     fn write_event(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
         Ok(())
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<E: SseEvent + ?Sized> SseEvent for &E {
     fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         (**self).write_event(f)
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<E: SseEvent> SseEvent for Option<E> {
     fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(event) = self {
@@ -474,6 +1191,7 @@ impl<L: SseEvent, R: SseEvent> SseEvent for Either<L, R> {
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<E: SseEvent> SseEvent for Vec<E> {
     fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for event in self {
@@ -485,6 +1203,7 @@ impl<E: SseEvent> SseEvent for Vec<E> {
 
 macro_rules! impl_sse_tuples {
     ($($idx:tt : $name:ident),+) => {
+        #[diagnostic::do_not_recommend]
         impl<$($name: SseEvent),+> SseEvent for ($($name,)+) {
             fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 $(self.$idx.write_event(f)?;)+
@@ -514,7 +1233,7 @@ where
     S: Stream<Item = E>,
     E: SseEvent,
 {
-    type Item = Result<Bytes, Infallible>;
+    type Item = Result<Bytes, !>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         match self.stream.as_mut().poll_next(cx) {
@@ -528,13 +1247,29 @@ where
 }
 
 #[cfg(feature = "axum")]
+fn sse_stream_response<S>(frames: S) -> Response
+where
+    S: Stream<Item = Result<Bytes, !>> + Send + 'static,
+{
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "text/event-stream"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        Body::from_stream(frames),
+    )
+        .into_response()
+}
+
+#[cfg(feature = "axum")]
 pub struct SseStream<S> {
     pub stream: S,
 }
 
 #[cfg(feature = "axum")]
 impl<S> SseStream<S> {
-    pub fn new(stream: S) -> Self {
+    pub const fn new(stream: S) -> Self {
         Self { stream }
     }
 }
@@ -546,18 +1281,206 @@ where
     E: SseEvent + 'static,
 {
     fn into_response(self) -> Response {
-        let frames = EventFrames {
+        sse_stream_response(EventFrames {
             stream: Box::pin(self.stream),
+        })
+    }
+}
+
+#[cfg(feature = "axum")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SseClosed;
+
+#[cfg(feature = "axum")]
+impl Display for SseClosed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SSE client disconnected")
+    }
+}
+
+#[cfg(feature = "axum")]
+impl std::error::Error for SseClosed {}
+
+#[cfg(feature = "axum")]
+#[derive(Clone)]
+pub struct SseSink {
+    tx: tokio::sync::mpsc::Sender<Bytes>,
+}
+
+#[cfg(feature = "axum")]
+impl SseSink {
+    pub fn send<E: SseEvent>(
+        &self,
+        event: E,
+    ) -> impl std::future::Future<Output = Result<(), SseClosed>> + Send + '_ {
+        let frame = Bytes::from(SseEvents(event).to_string());
+        async move { self.tx.send(frame).await.map_err(|_| SseClosed) }
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.tx.is_closed()
+    }
+}
+
+#[cfg(feature = "axum")]
+struct ChannelFrames {
+    rx: tokio::sync::mpsc::Receiver<Bytes>,
+    _abort: DropGuard<tokio::task::AbortHandle, fn(tokio::task::AbortHandle)>,
+}
+
+#[cfg(feature = "axum")]
+fn abort_handle(handle: tokio::task::AbortHandle) {
+    handle.abort();
+}
+
+#[cfg(feature = "axum")]
+impl Stream for ChannelFrames {
+    type Item = Result<Bytes, !>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        match self.rx.poll_recv(cx) {
+            Poll::Ready(Some(bytes)) => Poll::Ready(Some(Ok(bytes))),
+            Poll::Ready(None) => Poll::Ready(None),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+#[cfg(feature = "axum")]
+pub struct AsyncSse<F> {
+    pub task: F,
+    pub buffer: usize,
+}
+
+#[cfg(feature = "axum")]
+impl<F> AsyncSse<F> {
+    pub const fn new(task: F) -> Self {
+        Self { task, buffer: 16 }
+    }
+}
+
+#[cfg(feature = "axum")]
+impl<F, Fut> IntoResponse for AsyncSse<F>
+where
+    F: FnOnce(SseSink) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = Result<(), SseClosed>> + Send + 'static,
+{
+    fn into_response(self) -> Response {
+        let (tx, rx) = tokio::sync::mpsc::channel(self.buffer.max(1));
+        let task = self.task;
+        let handle = tokio::spawn(async move {
+            let _ = task(SseSink { tx }).await;
+        });
+        let frames = ChannelFrames {
+            rx,
+            _abort: DropGuard::new(handle.abort_handle(), abort_handle),
         };
-        (
-            StatusCode::OK,
-            [
-                (header::CONTENT_TYPE, "text/event-stream"),
-                (header::CACHE_CONTROL, "no-cache"),
-            ],
-            Body::from_stream(frames),
-        )
-            .into_response()
+        sse_stream_response(frames)
+    }
+}
+
+#[cfg(feature = "axum")]
+pub struct WatchSse<T, F> {
+    pub receiver: tokio::sync::watch::Receiver<T>,
+    pub render: F,
+    pub buffer: usize,
+}
+
+#[cfg(feature = "axum")]
+impl<T, F> WatchSse<T, F> {
+    pub const fn new<E: SseEvent>(receiver: tokio::sync::watch::Receiver<T>, render: F) -> Self
+    where
+        F: Fn(&T) -> E,
+    {
+        Self {
+            receiver,
+            render,
+            buffer: 16,
+        }
+    }
+}
+
+#[cfg(feature = "axum")]
+impl<T, F, E> IntoResponse for WatchSse<T, F>
+where
+    T: Send + Sync + 'static,
+    F: Fn(&T) -> E + Send + 'static,
+    E: SseEvent,
+{
+    fn into_response(self) -> Response {
+        let mut rx = self.receiver;
+        let render = self.render;
+        AsyncSse {
+            buffer: self.buffer,
+            task: async move |sink: SseSink| {
+                loop {
+                    let frame = {
+                        let value = rx.borrow_and_update();
+                        Bytes::from(SseEvents(render(&*value)).to_string())
+                    };
+                    sink.tx.send(frame).await.map_err(|_| SseClosed)?;
+                    if rx.changed().await.is_err() {
+                        break;
+                    }
+                }
+                Ok(())
+            },
+        }
+        .into_response()
+    }
+}
+
+#[cfg(feature = "axum")]
+pub struct BroadcastSse<T, F> {
+    pub receiver: tokio::sync::broadcast::Receiver<T>,
+    pub render: F,
+    pub buffer: usize,
+}
+
+#[cfg(feature = "axum")]
+impl<T, F> BroadcastSse<T, F> {
+    pub const fn new<E: SseEvent>(
+        receiver: tokio::sync::broadcast::Receiver<T>,
+        render: F,
+    ) -> Self
+    where
+        F: Fn(&T) -> E,
+    {
+        Self {
+            receiver,
+            render,
+            buffer: 16,
+        }
+    }
+}
+
+#[cfg(feature = "axum")]
+impl<T, F, E> IntoResponse for BroadcastSse<T, F>
+where
+    T: Clone + Send + 'static,
+    F: Fn(&T) -> E + Send + 'static,
+    E: SseEvent,
+{
+    fn into_response(self) -> Response {
+        let mut rx = self.receiver;
+        let render = self.render;
+        AsyncSse {
+            buffer: self.buffer,
+            task: async move |sink: SseSink| {
+                loop {
+                    match rx.recv().await {
+                        Ok(item) => {
+                            let event = render(&item);
+                            sink.send(event).await?;
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+                Ok(())
+            },
+        }
+        .into_response()
     }
 }
 

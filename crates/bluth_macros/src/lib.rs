@@ -1,4 +1,5 @@
 mod element;
+mod route;
 
 use heck::{ToLowerCamelCase, ToShoutySnakeCase};
 use proc_macro::TokenStream;
@@ -17,10 +18,19 @@ fn bluth_crate() -> proc_macro2::TokenStream {
     }
 }
 
-#[proc_macro_derive(Element, attributes(element, attr, data))]
+#[proc_macro_derive(Element, attributes(el, attr, data, default))]
 pub fn derive_element(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match element::derive_element_impl(&input, &bluth_crate()) {
+        Ok(tokens) => tokens.into(),
+        Err(err) => err.to_compile_error().into(),
+    }
+}
+
+#[proc_macro_derive(Route, attributes(route, query))]
+pub fn derive_route(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    match route::derive_route_impl(&input, &bluth_crate()) {
         Ok(tokens) => tokens.into(),
         Err(err) => err.to_compile_error().into(),
     }
@@ -127,7 +137,24 @@ fn derive_signals_impl(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
         let ty = &field.ty;
         let wire_name = &field.wire_name;
         quote! {
+            #[allow(dead_code)]
             #vis const #const_ident: #bluth::SignalKey<#ty> = #bluth::SignalKey::new(#wire_name);
+        }
+    });
+
+    let stream_entries = fields.iter().enumerate().map(|(idx, field)| {
+        let ident = &field.ident;
+        let wire_name = &field.wire_name;
+        let comma = if idx > 0 {
+            quote!(f.write_str(",")?;)
+        } else {
+            quote!()
+        };
+        quote! {
+            #comma
+            #bluth::signal::write_json_value(#wire_name, f)?;
+            f.write_str(":")?;
+            #bluth::signal::write_json_value(&self.#ident, f)?;
         }
     });
 
@@ -135,7 +162,7 @@ fn derive_signals_impl(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
         let ident = &field.ident;
         let wire_name = &field.wire_name;
         quote! {
-            let value = ::serde_json::to_value(&self.#ident)
+            let value = #bluth::__private::serde_json::to_value(&self.#ident)
                 .map_err(|err| #bluth::Error::Serialize(err.to_string()))?;
             values.insert(#wire_name.to_string(), value);
         }
@@ -155,8 +182,14 @@ fn derive_signals_impl(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
         }
 
         impl #impl_generics #bluth::Signals for #name #ty_generics #where_clause {
+            fn write_signals_json(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                f.write_str("{")?;
+                #(#stream_entries)*
+                f.write_str("}")
+            }
+
             fn signal_map(&self) -> ::core::result::Result<#bluth::SignalMap, #bluth::Error> {
-                let mut values = ::serde_json::Map::new();
+                let mut values = #bluth::__private::serde_json::Map::new();
                 #(#serialize_entries)*
                 ::core::result::Result::Ok(#bluth::SignalMap { values })
             }

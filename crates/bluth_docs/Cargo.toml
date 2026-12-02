@@ -2,6 +2,7 @@
 name = "bluth_docs"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 
@@ -10,11 +11,11 @@ bluth = { path = "../bluth", features = ["axum"] }
 axum = "0.8"
 lambda_http = "0.14"
 tokio = { version = "1", features = ["macros", "time"] }
-async-stream = "0.3"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [build-dependencies]
 encre-css = "0.20"
 minifier = { version = "0.3", default-features = false }
 reqwest = { version = "0.12", features = ["blocking", "rustls-tls"], default-features = false }
+
+[lints]
+workspace = true

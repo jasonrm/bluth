@@ -1,6 +1,6 @@
 use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     MissingDatastarHeader,
     Body(String),
@@ -9,6 +9,8 @@ pub enum Error {
     MissingDatastarQuery,
     MissingSignal(&'static str),
     Serialize(String),
+    InvalidRoute(String),
+    InvalidSse(String),
 }
 
 impl fmt::Display for Error {
@@ -21,6 +23,8 @@ impl fmt::Display for Error {
             Error::MissingDatastarQuery => write!(f, "Missing datastar query parameter"),
             Error::MissingSignal(signal) => write!(f, "Missing signal: {signal}"),
             Error::Serialize(err) => write!(f, "Failed to serialize signal: {err}"),
+            Error::InvalidRoute(err) => write!(f, "Invalid route parameter: {err}"),
+            Error::InvalidSse(err) => write!(f, "Invalid SSE transcript: {err}"),
         }
     }
 }
