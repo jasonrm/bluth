@@ -54,7 +54,6 @@ pub struct QuickStartSection {
 }
 
 #[derive(Element)]
-#[el(div, class = "max-w-3xl mx-auto")]
 pub struct HomePage {
     #[el]
     #[default(SiteNav::new())]

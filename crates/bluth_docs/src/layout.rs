@@ -64,7 +64,7 @@ pub struct AppDocument<P> {
     #[el(head)]
     pub head: AppHead,
     #[el(body, class = "bg-gray-950 text-gray-100 min-h-screen")]
-    #[el(main, AppLayout::TARGET, class = "w-full px-6 py-12")]
+    #[el(main, AppLayout::TARGET, class = "max-w-screen-2xl mx-auto px-6 py-12")]
     pub body: P,
 }
 

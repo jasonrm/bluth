@@ -129,6 +129,21 @@ test("elements guide renders live components, SVG, routes, and Pretty HTML witho
   expect(secondBox!.width).toBeGreaterThan(520);
   expect(Math.abs(firstBox!.y - secondBox!.y)).toBeLessThan(2);
 
+  // Verify all top-level pages share the exact same outer container geometry
+  const elementsMain = await page.locator("main#app").boundingBox();
+  const elementsNav = await page.locator("nav").first().boundingBox();
+  expect(elementsMain).not.toBeNull();
+  expect(elementsNav).not.toBeNull();
+  for (const path of ["/", "/examples", "/reference", "/examples/inline-card"]) {
+    await page.goto(path);
+    const mainBox = await page.locator("main#app").boundingBox();
+    const navBox = await page.locator("nav").first().boundingBox();
+    expect(mainBox!.x).toBe(elementsMain!.x);
+    expect(mainBox!.width).toBe(elementsMain!.width);
+    expect(navBox!.x).toBe(elementsNav!.x);
+    expect(navBox!.width).toBe(elementsNav!.width);
+  }
+
   guard.assertClean();
 });
 

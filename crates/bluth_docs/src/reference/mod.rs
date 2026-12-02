@@ -74,7 +74,6 @@ pub struct ReferenceJumpNav {
 }
 
 #[derive(Element)]
-#[el(div, class = "max-w-6xl mx-auto")]
 pub struct ReferencePage {
     #[el]
     #[default(SiteNav::new())]

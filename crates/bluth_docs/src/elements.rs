@@ -421,76 +421,73 @@ impl Elements {
         );
         let combinators_html = Pretty(&combinators_live).to_string();
 
-        div(
-            class("max-w-screen-2xl mx-auto"),
-            (
-                SiteNav::new(),
-                div(
-                    class("mb-6 max-w-3xl"),
-                    (
-                        bluth::el::h1(class("text-4xl font-bold text-white mb-2"), "Elements & HTML"),
-                        bluth::el::p(
-                            class("text-gray-400 leading-relaxed"),
-                            "Bluth is typed HTML, not a template engine. Every preview below renders from a real Rust struct, enum, or combinator — and its HTML column is formatted live via bluth::Pretty.",
-                        ),
+        (
+            SiteNav::new(),
+            div(
+                class("mb-6 max-w-3xl"),
+                (
+                    bluth::el::h1(class("text-4xl font-bold text-white mb-2"), "Elements & HTML"),
+                    bluth::el::p(
+                        class("text-gray-400 leading-relaxed"),
+                        "Bluth is typed HTML, not a template engine. Every preview below renders from a real Rust struct, enum, or combinator — and its HTML column is formatted live via bluth::Pretty.",
                     ),
                 ),
-                ElementsJumpNav::new(),
-                div(
-                    class("space-y-8"),
-                    (
-                        bluth::el::section(
-                            bluth::attr::id("structs"),
-                            showcase_card(
-                                "#[derive(Element)] Structs, Roles & Defaults",
-                                "Explicit field roles (#[el], #[attr], #[data]), synthesized code-free new(...), automatic class merging, and HTML auto-escaping.",
-                                card,
-                                STRUCT_SOURCE,
-                                card_html,
-                            ),
+            ),
+            ElementsJumpNav::new(),
+            div(
+                class("space-y-8"),
+                (
+                    bluth::el::section(
+                        bluth::attr::id("structs"),
+                        showcase_card(
+                            "#[derive(Element)] Structs, Roles & Defaults",
+                            "Explicit field roles (#[el], #[attr], #[data]), synthesized code-free new(...), automatic class merging, and HTML auto-escaping.",
+                            card,
+                            STRUCT_SOURCE,
+                            card_html,
                         ),
-                        bluth::el::section(
-                            bluth::attr::id("enums"),
-                            showcase_card(
-                                "Enum Components & Exhaustive Variants",
-                                "Model UI states as ordinary Rust enums — no template if/else chains or stringly-typed variant flags.",
-                                strip,
-                                ENUM_SOURCE,
-                                strip_html,
-                            ),
-                        ),
-                        bluth::el::section(
-                            bluth::attr::id("contracts"),
-                            showcase_card(
-                                "Compile-Time HTML5, SVG & Datastar Contracts",
-                                "Invalid tags, attributes, literals, void children, boolean strings, and raw Datastar attributes fail at compile time.",
-                                contracts_preview,
-                                SVG_SOURCE,
-                                svg_html,
-                            ),
-                        ),
-                        bluth::el::section(
-                            bluth::attr::id("routes"),
-                            showcase_card(
-                                "Typed #[derive(Route)] & Endpoint",
-                                "One struct defines the Axum route pattern, HTTP method, URL formatting, query encoding, and RouteParams extraction.",
-                                route_preview,
-                                ROUTE_SOURCE,
-                                route_html,
-                            ),
-                        ),
-                        bluth::el::section(
-                            bluth::attr::id("combinators"),
-                            showcase_card(
-                                "Zero-Allocation Combinators & Decorators",
-                                "Compose lists, optional values, typed branches, and formatted output straight into fmt::Formatter without intermediate buffers.",
-                                combinators_live,
-                                COMBINATORS_SOURCE,
-                                combinators_html,
-                            ),
-                        ),
-                        ViewsSection::new(),
                     ),
+                    bluth::el::section(
+                        bluth::attr::id("enums"),
+                        showcase_card(
+                            "Enum Components & Exhaustive Variants",
+                            "Model UI states as ordinary Rust enums — no template if/else chains or stringly-typed variant flags.",
+                            strip,
+                            ENUM_SOURCE,
+                            strip_html,
+                        ),
+                    ),
+                    bluth::el::section(
+                        bluth::attr::id("contracts"),
+                        showcase_card(
+                            "Compile-Time HTML5, SVG & Datastar Contracts",
+                            "Invalid tags, attributes, literals, void children, boolean strings, and raw Datastar attributes fail at compile time.",
+                            contracts_preview,
+                            SVG_SOURCE,
+                            svg_html,
+                        ),
+                    ),
+                    bluth::el::section(
+                        bluth::attr::id("routes"),
+                        showcase_card(
+                            "Typed #[derive(Route)] & Endpoint",
+                            "One struct defines the Axum route pattern, HTTP method, URL formatting, query encoding, and RouteParams extraction.",
+                            route_preview,
+                            ROUTE_SOURCE,
+                            route_html,
+                        ),
+                    ),
+                    bluth::el::section(
+                        bluth::attr::id("combinators"),
+                        showcase_card(
+                            "Zero-Allocation Combinators & Decorators",
+                            "Compose lists, optional values, typed branches, and formatted output straight into fmt::Formatter without intermediate buffers.",
+                            combinators_live,
+                            COMBINATORS_SOURCE,
+                            combinators_html,
+                        ),
+                    ),
+                    ViewsSection::new(),
                 ),
             ),
         )

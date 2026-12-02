@@ -87,7 +87,6 @@ pub struct ExamplePager {
 }
 
 #[derive(Element)]
-#[el(div, class = "max-w-4xl mx-auto")]
 pub struct ExamplePage<T> {
     #[el]
     pub nav: SiteNav,
@@ -181,7 +180,6 @@ pub struct ExampleCardLink {
 }
 
 #[derive(Element)]
-#[el(div, class = "max-w-6xl mx-auto")]
 pub struct ExamplesIndexPage {
     #[el]
     #[default(SiteNav::new())]
