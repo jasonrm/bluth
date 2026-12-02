@@ -147,6 +147,58 @@ impl<T> AsRef<str> for SignalKey<T> {
     }
 }
 
+pub struct ComputedKey<T> {
+    pub name: &'static str,
+    value: PhantomData<fn() -> T>,
+}
+
+impl<T> ComputedKey<T> {
+    pub const fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            value: PhantomData,
+        }
+    }
+
+    pub const fn reference(&self) -> SignalRef {
+        SignalRef(self.name)
+    }
+}
+
+impl<T> Copy for ComputedKey<T> {}
+
+impl<T> Clone for ComputedKey<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> fmt::Debug for ComputedKey<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ComputedKey").field(&self.name).finish()
+    }
+}
+
+impl<T> PartialEq for ComputedKey<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+
+impl<T> Eq for ComputedKey<T> {}
+
+impl<T> AsRef<str> for ComputedKey<T> {
+    fn as_ref(&self) -> &str {
+        self.name
+    }
+}
+
+impl<T> Display for ComputedKey<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "${}", self.name)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SignalRef(pub &'static str);
 
@@ -353,7 +405,20 @@ pub trait SignalExpr {
     fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result;
 }
 
+#[diagnostic::do_not_recommend]
+impl<E: SignalExpr + ?Sized> SignalExpr for &E {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (**self).write_expr(f)
+    }
+}
+
 impl<T> SignalExpr for SignalKey<T> {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "${}", self.name)
+    }
+}
+
+impl<T> SignalExpr for ComputedKey<T> {
     fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "${}", self.name)
     }
@@ -664,6 +729,16 @@ impl SignalMap {
         Self::deserialize(value)
     }
 
+    pub fn optional_signal<T>(&self, key: SignalKey<Option<T>>) -> Result<Option<T>, Error>
+    where
+        T: for<'de> serde::Deserialize<'de>,
+    {
+        match self.values.get(key.name) {
+            None | Some(serde_json::Value::Null) => Ok(None),
+            Some(value) => Self::deserialize(value).map(Some),
+        }
+    }
+
     fn value_from_slice(bytes: &[u8]) -> Result<serde_json::Value, Error> {
         serde_json::from_slice(bytes).map_err(|err| Error::Json(err.to_string()))
     }
@@ -681,7 +756,8 @@ impl SignalMap {
     }
 
     fn decode(encoded: &str) -> Result<String, Error> {
-        urlencoding::decode(encoded)
+        let with_spaces = encoded.replace('+', " ");
+        urlencoding::decode(&with_spaces)
             .map(|cow| cow.into_owned())
             .map_err(|err| Error::Decode(err.to_string()))
     }

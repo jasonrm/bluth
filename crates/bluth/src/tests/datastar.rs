@@ -6,14 +6,14 @@ use crate::datastar::{
     InitialSignals, JsonSignals, KeyedTarget, LoadTrigger, On, OnIntersect, OnInterval,
     OnSignalPatch, OnSignalPatchFilter, PatchElements, PatchMode, PatchNamespace, PatchSignals,
     Peek, Redirect, RemoveElements, RequestCancellation, RetryStrategy, Selector, SetAll,
-    SignalFilter, SseEvents, Target, ToggleAll, attr as ds_attr, bind, class_when, indicator, init,
-    ref_, show, signals, style as ds_style, text,
+    SignalFilter, SseEvents, Target, ToggleAll, attr as ds_attr, bind, class_when, computed,
+    indicator, init, ref_, show, signals, style as ds_style, text,
 };
 use crate::el::{div, form, input, span};
 use crate::testing::SseTranscript;
 use crate::{
-    Assign, Empty, Equal, GreaterThan, NotEmpty, RawExpr, Route, SignalEntry, SignalJson,
-    SignalMap, Signals,
+    Assign, ComputedKey, Empty, Equal, GreaterThan, NotEmpty, RawExpr, Route, SignalEntry,
+    SignalJson, SignalMap, Signals,
 };
 
 #[derive(Debug, Clone, Copy, Route)]
@@ -82,7 +82,7 @@ fn datastar_v1_attributes_expressions_and_targets() {
     struct SearchSignals {
         search_query: String,
         is_loading: bool,
-        error: Option<String>,
+        error: String,
         count: i32,
     }
 
@@ -142,7 +142,7 @@ fn datastar_v1_attributes_expressions_and_targets() {
 
     let html = ui.to_string();
     assert!(html.contains(
-        r#"data-signals="{&quot;searchQuery&quot;:&quot;&quot;,&quot;isLoading&quot;:false,&quot;error&quot;:null,&quot;count&quot;:0}""#
+        r#"data-signals="{&quot;searchQuery&quot;:&quot;&quot;,&quot;isLoading&quot;:false,&quot;error&quot;:&quot;&quot;,&quot;count&quot;:0}""#
     ));
     assert!(html.contains(r#"data-on:submit__prevent="@post('/search')""#));
     assert!(html.contains(r#"data-bind="searchQuery""#));
@@ -283,12 +283,34 @@ fn signal_map_merges_typed_entries_and_action_display() {
 }
 
 #[test]
+fn query_signal_map_decodes_form_plus_spaces_and_absent_optional_signals() {
+    #[derive(Debug, PartialEq, Signals)]
+    struct QuerySignals {
+        hook_name: String,
+        error: Option<String>,
+    }
+
+    let map = SignalMap::from_query("datastar=%7B%22hookName%22%3A%22Order+Events%2B1%22%7D")
+        .expect("query map");
+    let decoded = QuerySignals::from_signal_map(&map).expect("decode signals");
+    assert_eq!(
+        decoded,
+        QuerySignals {
+            hook_name: "Order Events+1".to_owned(),
+            error: None,
+        }
+    );
+}
+
+#[test]
 fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
     #[derive(Default, Signals)]
     struct DemoSignals {
         count: i32,
-        checked: bool,
+        is_checked: bool,
     }
+
+    const DOUBLED_COUNT: ComputedKey<i32> = ComputedKey::new("doubledCount");
 
     let filter = SignalFilter {
         include: Some("^count$"),
@@ -301,6 +323,7 @@ fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
                 only_if_missing: true,
                 ..InitialSignals::new(DemoSignals::default())
             },
+            computed(DOUBLED_COUNT, RawExpr("$count * 2")),
             JsonSignals {
                 filter,
                 terse: true,
@@ -340,7 +363,7 @@ fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
                 Event::Click,
                 ToggleAll {
                     filter: SignalFilter {
-                        include: Some("^checked$"),
+                        include: Some("^isChecked$"),
                         exclude: None,
                     },
                 },
@@ -348,15 +371,16 @@ fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
             Bind {
                 prop: Some("checked"),
                 event: Some("change"),
-                ..Bind::new(DemoSignals::CHECKED)
+                ..Bind::new(DemoSignals::IS_CHECKED)
             },
-            text(Peek(DemoSignals::COUNT)),
+            text(Peek(DOUBLED_COUNT)),
         ),
         (),
     )
     .to_string();
 
-    assert!(node.contains(r#"data-signals__ifmissing="{&quot;count&quot;:0,&quot;checked&quot;:false}""#));
+    assert!(node.contains(r#"data-signals__ifmissing="{&quot;count&quot;:0,&quot;isChecked&quot;:false}""#));
+    assert!(node.contains(r#"data-computed:doubled-count="$count * 2""#));
     assert!(node.contains(r#"data-json-signals__terse="{include: /^count$/, exclude: /^_/}""#));
     assert!(node.contains(r#"data-on-signal-patch-filter="{include: /^count$/, exclude: /^_/}""#));
     assert!(node.contains(r#"data-on-signal-patch__debounce.150ms.notrailing="console.log(patch)""#));
@@ -364,9 +388,9 @@ fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
     assert!(node.contains("data-ignore__self"));
     assert!(node.contains(r#"data-on:datastar-fetch__throttle.1s.trailing="console.log(evt.detail)""#));
     assert!(node.contains(r#"data-on-intersect__exit__threshold.25="@setAll(0, {include: /^count$/})""#));
-    assert!(node.contains(r#"data-on:click="@toggleAll({include: /^checked$/})""#));
-    assert!(node.contains("data-bind:checked__prop.checked__event.change"));
-    assert!(node.contains(r#"data-text="@peek(() =&gt; $count)""#));
+    assert!(node.contains(r#"data-on:click="@toggleAll({include: /^isChecked$/})""#));
+    assert!(node.contains("data-bind:is-checked__prop.checked__event.change"));
+    assert!(node.contains(r#"data-text="@peek(() =&gt; $doubledCount)""#));
 
     let req = ActionRequest::new(
         SearchRoute,

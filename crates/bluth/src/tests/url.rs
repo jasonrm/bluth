@@ -57,6 +57,11 @@ fn mid_path_params_and_optional_query_roundtrip() {
         UserPostUrl::from_route_parts(&[("user_id", "42"), ("post_id", "7")], "tab=a%20%26%20b")
             .expect("parse route");
     assert_eq!(parsed, with_query);
+
+    let parsed_plus =
+        UserPostUrl::from_route_parts(&[("user_id", "42"), ("post_id", "7")], "tab=a+%26+b")
+            .expect("parse plus query");
+    assert_eq!(parsed_plus, with_query);
 }
 
 #[test]

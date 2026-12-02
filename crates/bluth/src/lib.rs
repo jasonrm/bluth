@@ -24,9 +24,9 @@ pub use error::Error;
 pub use html::{AllocatedHtml, Attrs, Each, Either, Html, LazyEach, MapOr, Raw, Rendered, Text, each, each_iter};
 pub use route::{FromRouteParts, HttpMethod, MethodRoute, Route};
 pub use signal::{
-    And, Assign, Empty, Equal, GreaterThan, LessThan, Not, NotEmpty, NotEqual, RawExpr,
-    SignalEntry, SignalExpr, SignalJson, SignalJsonRef, SignalKey, SignalMap, SignalPatch,
-    SignalRef, SignalValue, Signals,
+    And, Assign, ComputedKey, Empty, Equal, GreaterThan, LessThan, Not, NotEmpty, NotEqual,
+    RawExpr, SignalEntry, SignalExpr, SignalJson, SignalJsonRef, SignalKey, SignalMap,
+    SignalPatch, SignalRef, SignalValue, Signals,
 };
 
 #[cfg(feature = "axum")]

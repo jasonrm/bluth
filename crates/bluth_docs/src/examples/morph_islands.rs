@@ -177,7 +177,7 @@ pub struct MorphIslandsDemo {
 #[derive(Element)]
 pub struct DeferredBindInput {
     #[el(span, class = "text-gray-400")]
-    #[default("Release Tag (data-bind:islandTag__event.change — syncs on blur/Enter, sent via filterSignals)")]
+    #[default("Release Tag (data-bind:island-tag__event.change — syncs on blur/Enter, sent via filterSignals)")]
     pub label: &'static str,
     #[el(
         input,
@@ -289,7 +289,7 @@ mod tests {
         assert!(html.contains("data-ignore-morph"));
         assert!(html.contains(" data-ignore>"));
         assert!(html.contains("data-ignore__self"));
-        assert!(html.contains("data-bind:islandTag__event.change"));
+        assert!(html.contains("data-bind:island-tag__event.change"));
         assert!(html.contains("filterSignals: {include: /^island(Rev|Tag)$/, exclude: /Secret/}"));
     }
 

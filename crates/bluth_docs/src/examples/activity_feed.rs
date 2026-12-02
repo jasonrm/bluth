@@ -123,7 +123,7 @@ pub struct ActivityFeedDemo {
     #[el(div, class = "flex items-center justify-between min-h-6 text-xs text-gray-400")]
     #[default(FeedControls::new())]
     pub controls: FeedControls,
-    #[el(div, class = "h-72 overflow-y-auto rounded border border-gray-800 bg-gray-950/60 p-3")]
+    #[el(div, class = "h-48 overflow-y-auto rounded border border-gray-800 bg-gray-950/60 p-3")]
     pub viewport: FeedViewport,
 }
 

@@ -5,11 +5,13 @@ use bluth::datastar::{
     Event, JsonSignals, On, OnSignalPatch, OnSignalPatchFilter, Peek, SignalFilter, bind, computed,
     effect, text,
 };
-use bluth::{Element, RawExpr, Route, Signals, View};
+use bluth::{ComputedKey, Element, RawExpr, Route, Signals, View};
 
 use crate::layout::AppLayout;
 
 use super::ExamplePage;
+
+pub const PLAN_MONTHLY: ComputedKey<u32> = ComputedKey::new("planMonthly");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
 #[route(GET "/examples/signal-audit")]
@@ -45,7 +47,7 @@ impl Default for PlanAuditSignals {
     div,
     class = "space-y-4",
     computed(
-        "planMonthly",
+        PLAN_MONTHLY,
         RawExpr("($planTier === 'enterprise' ? 49 : $planTier === 'pro' ? 19 : 9) * Number($planSeats)")
     ),
     OnSignalPatchFilter::new(SignalFilter {
@@ -279,6 +281,6 @@ mod tests {
         assert!(html.contains("data-effect="));
         assert!(html.contains(r#"data-json-signals__terse="{include: /^plan/}""#));
         assert!(html.contains("@peek(() =&gt; $planSeats)"));
-        assert!(html.contains("data-computed:planMonthly="));
+        assert!(html.contains("data-computed:plan-monthly="));
     }
 }

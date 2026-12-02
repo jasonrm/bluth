@@ -53,6 +53,7 @@ pub struct SearchInput;
 #[el(
     form,
     class = "flex gap-2",
+    indicator(SearchSignals::IS_LOADING),
     On { prevent: true, ..On::new(Event::Submit, SearchUrl) }
 )]
 pub struct SearchForm {

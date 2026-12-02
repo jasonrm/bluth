@@ -1,5 +1,7 @@
 mod assets;
 mod catalog;
+#[cfg(test)]
+mod contracts;
 mod error;
 mod examples;
 mod layout;
@@ -21,8 +23,8 @@ use crate::reference::Reference;
 use crate::search::{Search, SearchUrl};
 use crate::ticker::{Ticker, TickerUrl};
 
-async fn run() -> Result<(), Error> {
-    let app = Router::new()
+pub fn app() -> Router {
+    Router::new()
         .merge(Endpoint::<HomeUrl>::router(Home::get))
         .merge(Endpoint::<CatalogUrl>::router(Catalog::get))
         .merge(Endpoint::<CatalogTickUrl>::router(Catalog::tick))
@@ -30,17 +32,28 @@ async fn run() -> Result<(), Error> {
         .merge(Reference::router())
         .merge(Endpoint::<SearchUrl>::router(Search::post))
         .route("/assets/{name}", get(Asset::get))
-        .merge(Endpoint::<TickerUrl>::router(Ticker::stream));
+        .merge(Endpoint::<TickerUrl>::router(Ticker::stream))
+}
 
-    lambda_http::run_with_streaming_response(app)
-        .await
-        .map_err(Error::Lambda)
+async fn run() -> Result<(), Error> {
+    let router = app();
+    if let Ok(addr) = std::env::var("BLUTH_DOCS_ADDR") {
+        let listener = tokio::net::TcpListener::bind(&addr)
+            .await
+            .map_err(Error::Io)?;
+        axum::serve(listener, router).await.map_err(Error::Io)
+    } else {
+        lambda_http::run_with_streaming_response(router)
+            .await
+            .map_err(Error::Lambda)
+    }
 }
 
 #[tokio::main]
-async fn main() -> Result<(), lambda_http::Error> {
+async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     match run().await {
         Ok(()) => Ok(()),
         Err(Error::Lambda(err)) => Err(err),
+        Err(Error::Io(err)) => Err(err.into()),
     }
 }

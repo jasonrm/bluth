@@ -195,8 +195,8 @@ async fn view_and_bare_layout_switch_between_document_and_datastar_sse() -> Resu
     let patches = transcript.patches();
     assert_eq!(patches.len(), 2);
     assert_eq!(patches[0].selector.as_deref(), Some("title"));
-    assert_eq!(patches[0].mode, PatchMode::Inner);
-    assert_eq!(patches[0].elements, "Home");
+    assert_eq!(patches[0].mode, PatchMode::Replace);
+    assert_eq!(patches[0].elements, "<title>Home</title>");
     assert_eq!(patches[1].selector.as_deref(), Some("#app"));
     assert_eq!(patches[1].mode, PatchMode::Inner);
     assert_eq!(patches[1].elements, "<span>hi</span>");

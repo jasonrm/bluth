@@ -16,7 +16,7 @@ pub struct DomSignals {
     pub dom_email: String,
     pub dom_highlight: bool,
     pub dom_validating: bool,
-    pub dom_error: Option<String>,
+    pub dom_error: String,
 }
 
 #[derive(Element)]
@@ -50,7 +50,9 @@ pub struct DomPlayground {
 struct DomControls {
     #[el(
         form,
+        novalidate = true,
         class = "flex flex-wrap gap-2 items-center",
+        indicator(DomSignals::DOM_VALIDATING),
         On { prevent: true, ..On::new(Event::Submit, ValidateUrl) }
     )]
     #[default(ValidateForm::new())]
@@ -67,8 +69,7 @@ struct ValidateForm {
         type = "email",
         placeholder = "you@example.com",
         class = "rounded bg-gray-800 px-3 py-1.5 text-white",
-        bind(DomSignals::DOM_EMAIL),
-        indicator(DomSignals::DOM_VALIDATING)
+        bind(DomSignals::DOM_EMAIL)
     )]
     email: (),
     #[el(
@@ -140,11 +141,11 @@ pub struct DomGroup {
 pub struct DomDemo;
 
 impl DomDemo {
-    pub fn validate_reply(email: &str) -> PatchSignals<(bluth::SignalKey<Option<String>>, Option<&'static str>)> {
+    pub fn validate_reply(email: &str) -> PatchSignals<(bluth::SignalKey<String>, &'static str)> {
         let error = if email.contains('@') && email.contains('.') {
-            None
+            ""
         } else {
-            Some("Enter a valid email address containing `@` and `.`")
+            "Enter a valid email address containing `@` and `.`"
         };
         PatchSignals::new((DomSignals::DOM_ERROR, error))
     }
@@ -180,12 +181,12 @@ mod tests {
             .to_string()
             .parse()
             .expect("transcript");
-        assert!(bad.signal(DomSignals::DOM_ERROR).expect("err").is_some());
+        assert!(!bad.signal(DomSignals::DOM_ERROR).expect("err").is_empty());
 
         let good: SseTranscript = DomDemo::validate_reply("a@b.dev")
             .to_string()
             .parse()
             .expect("transcript");
-        assert_eq!(good.signal(DomSignals::DOM_ERROR).expect("ok"), None);
+        assert_eq!(good.signal(DomSignals::DOM_ERROR).expect("ok"), "");
     }
 }

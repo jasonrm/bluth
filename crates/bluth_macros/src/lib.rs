@@ -125,6 +125,18 @@ fn parse_fields(input: &DeriveInput) -> syn::Result<Vec<SignalField>> {
         .collect()
 }
 
+fn is_option_type(ty: &Type) -> bool {
+    let Type::Path(type_path) = ty else {
+        return false;
+    };
+    type_path.qself.is_none()
+        && type_path
+            .path
+            .segments
+            .last()
+            .is_some_and(|seg| seg.ident == "Option")
+}
+
 fn derive_signals_impl(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
     let name = &input.ident;
     let bluth = bluth_crate();
@@ -171,8 +183,14 @@ fn derive_signals_impl(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStr
     let deserialize_fields = fields.iter().map(|field| {
         let ident = &field.ident;
         let const_ident = &field.const_ident;
-        quote! {
-            #ident: map.signal(Self::#const_ident)?
+        if is_option_type(&field.ty) {
+            quote! {
+                #ident: map.optional_signal(Self::#const_ident)?
+            }
+        } else {
+            quote! {
+                #ident: map.signal(Self::#const_ident)?
+            }
         }
     });
 

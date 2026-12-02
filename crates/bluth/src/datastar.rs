@@ -23,8 +23,8 @@ use crate::attr::{Attr, AttrValue, BoolAttr, DynAttr, PrefixedName};
 use crate::html::{Attrs, Either, EscapedAttr, Html, Rendered};
 use crate::route::{MethodRoute, Route};
 use crate::signal::{
-    Assign, ExprDisplay, RawExpr, SignalExpr, SignalJson, SignalJsonRef, SignalKey, SignalMap,
-    SignalPatch, Signals, write_json_value,
+    Assign, ComputedKey, ExprDisplay, RawExpr, SignalExpr, SignalJson, SignalJsonRef, SignalKey,
+    SignalMap, SignalPatch, Signals, write_json_value,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -999,7 +999,8 @@ impl<T> Attrs for Bind<T> {
         if self.prop.is_none() && self.event.is_none() && self.case.is_none() {
             return write!(f, " data-bind=\"{}\"", EscapedAttr(self.key.name));
         }
-        write!(f, " data-bind:{}", self.key.name)?;
+        f.write_str(" data-bind:")?;
+        write_kebab_key(f, self.key.name)?;
         if let Some(case) = self.case {
             write!(f, "__case.{case}")?;
         }
@@ -1011,6 +1012,23 @@ impl<T> Attrs for Bind<T> {
         }
         Ok(())
     }
+}
+
+fn write_kebab_key(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
+    let mut prev_lower_or_digit = false;
+    for ch in name.chars() {
+        if ch.is_ascii_uppercase() {
+            if prev_lower_or_digit {
+                f.write_char('-')?;
+            }
+            f.write_char(ch.to_ascii_lowercase())?;
+            prev_lower_or_digit = false;
+        } else {
+            f.write_char(ch)?;
+            prev_lower_or_digit = ch.is_ascii_lowercase() || ch.is_ascii_digit();
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1173,16 +1191,24 @@ pub const fn init<A: IntoAction>(action: A) -> Init<A> {
     Init::new(action)
 }
 
-pub const fn computed<E: SignalExpr>(
-    name: &'static str,
-    expr: E,
-) -> DynAttr<PrefixedName, ExprDisplay<E>> {
-    DynAttr {
-        name: PrefixedName {
-            prefix: "data-computed:",
-            name,
-        },
-        value: ExprDisplay(expr),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Computed<E> {
+    pub name: &'static str,
+    pub expr: E,
+}
+
+impl<E: SignalExpr> Attrs for Computed<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(" data-computed:")?;
+        write_kebab_key(f, self.name)?;
+        write!(f, "=\"{}\"", EscapedAttr(ExprDisplay(&self.expr)))
+    }
+}
+
+pub const fn computed<T, E: SignalExpr>(key: ComputedKey<T>, expr: E) -> Computed<E> {
+    Computed {
+        name: key.name,
+        expr,
     }
 }
 
@@ -1215,7 +1241,7 @@ pub const fn preserve_attr<V: AttrValue>(value: V) -> Attr<V> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ErrorText(pub SignalKey<Option<String>>);
+pub struct ErrorText(pub SignalKey<String>);
 
 impl Attrs for ErrorText {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -2,7 +2,7 @@ use axum::response::IntoResponse;
 use bluth::datastar::{
     Event, On, PatchElements, PatchMode, Target, attr as ds_attr, bind, indicator, ref_, show,
 };
-use bluth::{Element, Route, Signal, Signals, View};
+use bluth::{Element, Route, RouteParams, Signal, Signals, View};
 
 use crate::layout::AppLayout;
 
@@ -16,9 +16,16 @@ pub struct InlineCardPageUrl;
 #[route(GET "/examples/inline-card/edit")]
 pub struct InlineCardEditUrl;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
+#[derive(Debug, Clone, PartialEq, Eq, Route)]
 #[route(GET "/examples/inline-card/view")]
-pub struct InlineCardViewUrl;
+pub struct InlineCardViewUrl {
+    #[query]
+    pub name: Option<String>,
+    #[query]
+    pub url: Option<String>,
+    #[query]
+    pub region: Option<String>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
 #[route(PUT "/examples/inline-card")]
@@ -111,6 +118,7 @@ pub struct WebhookReadActions {
 #[el(
     form,
     class = "space-y-4",
+    indicator(WebhookSignals::HOOK_BUSY),
     On {
         prevent: true,
         ..On::new(Event::Submit, InlineCardSaveUrl)
@@ -123,7 +131,6 @@ pub struct WebhookEditForm {
     #[default(WebhookEditFields::new())]
     pub fields: WebhookEditFields,
     #[el(div, class = "flex items-center gap-2 h-9")]
-    #[default(WebhookEditActions::new())]
     pub actions: WebhookEditActions,
 }
 
@@ -200,11 +207,12 @@ pub struct WebhookUrlInput {
 
 #[derive(Element)]
 pub struct WebhookEditActions {
+    #[data]
+    pub cancel_url: InlineCardViewUrl,
     #[el(
         button,
         type = "submit",
         class = "h-9 rounded bg-green-700 hover:bg-green-600 px-3 text-sm text-white",
-        indicator(WebhookSignals::HOOK_BUSY),
         ds_attr("disabled", WebhookSignals::HOOK_BUSY)
     )]
     #[default("Save Changes")]
@@ -213,7 +221,7 @@ pub struct WebhookEditActions {
         button,
         type = "button",
         class = "h-9 rounded bg-gray-700 hover:bg-gray-600 px-3 text-sm text-white",
-        On::new(Event::Click, InlineCardViewUrl)
+        On::new(Event::Click, cancel_url.clone())
     )]
     #[default("Cancel")]
     pub cancel: &'static str,
@@ -278,10 +286,18 @@ impl InlineCard {
     }
 
     pub fn edit_card(signals: WebhookSignals) -> WebhookCard {
-        WebhookCard::Edit(WebhookEditForm::new(WebhookSignals {
-            hook_busy: false,
-            ..signals
-        }))
+        let cancel_url = InlineCardViewUrl {
+            name: Some(signals.hook_name.clone()),
+            url: Some(signals.hook_url.clone()),
+            region: Some(signals.hook_region.clone()),
+        };
+        WebhookCard::Edit(WebhookEditForm::new(
+            WebhookSignals {
+                hook_busy: false,
+                ..signals
+            },
+            WebhookEditActions::new(cancel_url),
+        ))
     }
 
     pub fn page() -> ExamplePage<WebhookCard> {
@@ -312,8 +328,17 @@ impl InlineCard {
         Self::patch_card(Self::edit_card(signals))
     }
 
-    pub async fn view(Signal(signals): Signal<WebhookSignals>) -> impl IntoResponse {
-        Self::patch_card(Self::read_card(signals))
+    pub async fn view(
+        RouteParams(InlineCardViewUrl { name, url, region }): RouteParams<InlineCardViewUrl>,
+        Signal(signals): Signal<WebhookSignals>,
+    ) -> impl IntoResponse {
+        let restored = WebhookSignals {
+            hook_name: name.unwrap_or(signals.hook_name),
+            hook_url: url.unwrap_or(signals.hook_url),
+            hook_region: region.unwrap_or(signals.hook_region),
+            hook_busy: false,
+        };
+        Self::patch_card(Self::read_card(restored))
     }
 
     pub async fn save(Signal(mut signals): Signal<WebhookSignals>) -> impl IntoResponse {

@@ -139,7 +139,7 @@ pub struct TabButton {
     #[attr]
     pub aria_selected: bluth::attr::DynAttr<
         bluth::attr::PrefixedName,
-        bluth::signal::ExprDisplay<Equal<u8, u8>>,
+        bluth::signal::ExprDisplay<bluth::RawExpr<String>>,
     >,
     #[attr]
     pub busy: bluth::attr::Attr<&'static str>,
@@ -150,11 +150,11 @@ pub struct TabButton {
 }
 
 impl TabButton {
-    const fn tab(index: u8, label: &'static str) -> Self {
+    fn tab(index: u8, label: &'static str) -> Self {
         Self {
             active_bg: class_when("bg-green-700", Equal(CrateTabsSignals::CRATE_TAB, index)),
             active_text: class_when("text-white", Equal(CrateTabsSignals::CRATE_TAB, index)),
-            aria_selected: ds_attr("aria-selected", Equal(CrateTabsSignals::CRATE_TAB, index)),
+            aria_selected: ds_attr("aria-selected", bluth::RawExpr(format!("String($crateTab === {index})"))),
             busy: indicator(CrateTabsSignals::CRATE_LOADING),
             click: On::new(Event::Click, CrateTabPanelUrl::new(index)),
             label,
@@ -317,7 +317,7 @@ mod tests {
         assert!(html.contains(r#"data-init__delay.150ms="$crateBooted = true""#));
         assert!(html.contains(r#"id="ex-crate-tab-panel" data-init="@get('/examples/lazy-tabs/panel/0')""#));
         assert!(html.contains(r#"id="ex-release-notes" data-on-intersect__once="@get('/examples/lazy-tabs/release-notes')""#));
-        assert!(html.contains(r#"data-attr:aria-selected="$crateTab === 0""#));
+        assert!(html.contains(r#"data-attr:aria-selected="String($crateTab === 0)""#));
         assert!(html.contains(r#"data-class:bg-green-700="$crateTab === 2""#));
     }
 

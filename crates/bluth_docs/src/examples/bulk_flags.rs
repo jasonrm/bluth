@@ -4,11 +4,13 @@ use bluth::datastar::{
     SseEvent, SseEvents, Target, ToggleAll, attr as ds_attr, bind, class_when, computed,
     indicator, text,
 };
-use bluth::{Element, RawExpr, Route, Signal, Signals, View};
+use bluth::{ComputedKey, Element, RawExpr, Route, Signal, Signals, View};
 
 use crate::layout::AppLayout;
 
 use super::ExamplePage;
+
+pub const FLAG_SELECTED_COUNT: ComputedKey<u32> = ComputedKey::new("flagSelectedCount");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
 #[route(GET "/examples/bulk-flags")]
@@ -129,7 +131,7 @@ pub struct FlagRows {
     div,
     class = "space-y-4",
     computed(
-        "flagSelectedCount",
+        FLAG_SELECTED_COUNT,
         RawExpr("($flagSelSse?1:0)+($flagSelMorph?1:0)+($flagSelBrotli?1:0)+($flagSelAudit?1:0)")
     )
 )]
@@ -276,7 +278,7 @@ On::new(Event::Click, ToggleAll {
 })
 
 // Disable bulk buttons when computed selection count is zero:
-computed("flagSelectedCount", RawExpr("($flagSelSse?1:0)+..."))
+computed(FLAG_SELECTED_COUNT, RawExpr("($flagSelSse?1:0)+..."))
 ds::attr("disabled", RawExpr("$flagBusy || $flagSelectedCount === 0"))
 
 // PATCH updates selected flags, patches tbody inner HTML, and clears selection signals:
@@ -307,7 +309,7 @@ impl BulkFlags {
             .into_iter()
             .zip(states)
             .map(|(spec, enabled)| FlagRow {
-                highlight: class_when("bg-gray-800/60", spec.sel),
+                highlight: class_when("bg-gray-800", spec.sel),
                 checkbox: FlagCheckbox {
                     bind_attr: bind(spec.sel),
                 },
@@ -396,9 +398,9 @@ mod tests {
     fn bulk_flags_page_renders_ifmissing_computed_and_bulk_actions() {
         let html = BulkFlags::page().to_string();
         assert!(html.contains("data-signals__ifmissing="));
-        assert!(html.contains("data-computed:flagSelectedCount="));
+        assert!(html.contains("data-computed:flag-selected-count="));
         assert!(html.contains(r#"data-bind="flagSelSse""#));
-        assert!(html.contains(r#"data-class:bg-gray-800/60="$flagSelSse""#));
+        assert!(html.contains(r#"data-class:bg-gray-800="$flagSelSse""#));
         assert!(html.contains(r#"@setAll(true, {include: /^flagSel/})"#));
         assert!(html.contains(r#"@toggleAll({include: /^flagSel/})"#));
         assert!(html.contains(r#"data-on:click="@patch('/examples/bulk-flags/enable')""#));

@@ -63,7 +63,7 @@ pub struct PipelineStage {
 pub struct StageHeader {
     #[el(span, class = "font-medium text-white")]
     pub name: &'static str,
-    #[el(span, class = "font-mono text-xs")]
+    #[el(span, class = "w-16 text-right font-mono text-xs")]
     pub state: &'static str,
 }
 
@@ -237,8 +237,8 @@ impl BuildPipeline {
                     PatchElements::at(STAGE_CARD.at(index), Self::running_stage(index)),
                     PatchElements {
                         selector: Some(Selector::css("title")),
-                        mode: PatchMode::Inner,
-                        ..PatchElements::new(format!("bluth — {name}…"))
+                        mode: PatchMode::Replace,
+                        ..PatchElements::new(bluth::el::title((), format!("bluth — {name}…")))
                     },
                     PatchSignals::new((
                         PipelineSignals::BUILD_STATUS,
@@ -255,8 +255,11 @@ impl BuildPipeline {
                     PatchElements::at(STAGE_CARD.at(index), Self::done_stage(index)),
                     PatchElements {
                         selector: Some(Selector::css("title")),
-                        mode: PatchMode::Inner,
-                        ..PatchElements::new(format!("bluth — {pct}% ({name} done)"))
+                        mode: PatchMode::Replace,
+                        ..PatchElements::new(bluth::el::title(
+                            (),
+                            format!("bluth — {pct}% ({name} done)"),
+                        ))
                     },
                     PatchSignals::new((PipelineSignals::BUILD_PCT, pct)),
                 ))
@@ -266,8 +269,11 @@ impl BuildPipeline {
             sink.send((
                 PatchElements {
                     selector: Some(Selector::css("title")),
-                    mode: PatchMode::Inner,
-                    ..PatchElements::new("bluth — Streaming Cargo Pipeline")
+                    mode: PatchMode::Replace,
+                    ..PatchElements::new(bluth::el::title(
+                        (),
+                        "bluth — Streaming Cargo Pipeline",
+                    ))
                 },
                 PatchSignals::new((
                     (PipelineSignals::BUILD_STATUS, "Release build succeeded (100%)."),

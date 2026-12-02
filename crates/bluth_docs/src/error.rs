@@ -1,12 +1,14 @@
 #[derive(Debug)]
 pub enum Error {
     Lambda(lambda_http::Error),
+    Io(std::io::Error),
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Lambda(err) => write!(f, "{err}"),
+            Error::Io(err) => write!(f, "{err}"),
         }
     }
 }

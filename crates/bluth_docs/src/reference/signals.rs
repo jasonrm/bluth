@@ -2,9 +2,11 @@ use bluth::datastar::{
     Event, InitialSignals, JsonSignals, On, Peek, SetAll, SignalFilter, ToggleAll, bind, computed,
     text,
 };
-use bluth::{Assign, Element, RawExpr, Signals};
+use bluth::{Assign, ComputedKey, Element, RawExpr, Signals};
 
 use super::ExampleCard;
+
+pub const REF_DOUBLED: ComputedKey<i32> = ComputedKey::new("refDoubled");
 
 #[derive(Debug, Default, Signals)]
 pub struct SignalsDemo {
@@ -30,7 +32,7 @@ pub struct SignalsPlayground {
         })
     })]
     init: InitialSignals<SignalsDemo>,
-    #[el(div, computed("refDoubled", RawExpr("$refCount * 2")))]
+    #[el(div, computed(REF_DOUBLED, RawExpr("$refCount * 2")))]
     computed_node: (),
     #[el(div, class = "flex flex-wrap gap-2 items-center")]
     #[default(SignalsControls::new())]
@@ -142,7 +144,7 @@ struct SignalsReadouts {
 
 const SIGNALS_SOURCE: &str = r#"InitialSignals { only_if_missing: true, ..InitialSignals::new(SignalsDemo::default()) }
 bind(SignalsDemo::REF_NAME)
-computed("refDoubled", RawExpr("$refCount * 2"))
+computed(REF_DOUBLED, RawExpr("$refCount * 2"))
 text(SignalsDemo::REF_NAME)
 JsonSignals { filter: SignalFilter { include: Some("^ref"), exclude: None }, terse: true }
 ToggleAll { filter: SignalFilter { include: Some("^refFlag"), exclude: None } }
@@ -173,7 +175,7 @@ mod tests {
         let html = SignalsGroup::new().to_string();
         assert!(html.contains("data-signals__ifmissing="));
         assert!(html.contains(r#"data-bind="refName""#));
-        assert!(html.contains(r#"data-computed:refDoubled="$refCount * 2""#));
+        assert!(html.contains(r#"data-computed:ref-doubled="$refCount * 2""#));
         assert!(html.contains(r#"data-text="$refName""#));
         assert!(html.contains(r#"data-json-signals__terse="{include: /^ref/}""#));
         assert!(html.contains(r#"@toggleAll({include: /^refFlag/})"#));

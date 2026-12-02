@@ -132,8 +132,8 @@ impl<L: Layout, B: Html> IntoResponse for Page<L, B> {
             RequestKind::Datastar => {
                 let title_patch = PatchElements {
                     selector: Some(Selector::css("title")),
-                    mode: PatchMode::Inner,
-                    ..PatchElements::new(self.title)
+                    mode: PatchMode::Replace,
+                    ..PatchElements::new(title((), self.title))
                 };
                 let body_patch = PatchElements {
                     selector: Some(L::TARGET.selector()),

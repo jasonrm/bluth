@@ -157,7 +157,10 @@ dependencies = [
  "lambda_http",
  "minifier",
  "reqwest",
+ "serde_json",
  "tokio",
+ "tower 0.5.3",
+ "urlencoding",
 ]
 
 [[package]]

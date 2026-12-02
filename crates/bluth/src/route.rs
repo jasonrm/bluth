@@ -157,6 +157,13 @@ where
         .map_err(|err| Error::InvalidRoute(format!("invalid `{name}`: {err}")))
 }
 
+fn decode_query_component(raw: &str) -> Result<String, Error> {
+    let with_spaces = raw.replace('+', " ");
+    urlencoding::decode(&with_spaces)
+        .map(|cow| cow.into_owned())
+        .map_err(|err| Error::Decode(err.to_string()))
+}
+
 pub fn parse_query_param<T>(query: &str, name: &str) -> Result<T, Error>
 where
     T: FromStr,
@@ -164,7 +171,7 @@ where
 {
     let raw = find_query_param(query, name)
         .ok_or_else(|| Error::InvalidRoute(format!("missing query parameter `{name}`")))?;
-    let decoded = urlencoding::decode(raw).map_err(|err| Error::Decode(err.to_string()))?;
+    let decoded = decode_query_component(raw)?;
     decoded
         .parse()
         .map_err(|err| Error::InvalidRoute(format!("invalid `{name}`: {err}")))
@@ -178,7 +185,7 @@ where
     let Some(raw) = find_query_param(query, name) else {
         return Ok(None);
     };
-    let decoded = urlencoding::decode(raw).map_err(|err| Error::Decode(err.to_string()))?;
+    let decoded = decode_query_component(raw)?;
     decoded
         .parse()
         .map(Some)
@@ -191,7 +198,7 @@ fn find_query_param<'a>(query: &'a str, name: &str) -> Option<&'a str> {
     }
     query.split('&').find_map(|pair| {
         let (k, v) = pair.split_once('=')?;
-        let decoded_key = urlencoding::decode(k).ok()?;
+        let decoded_key = decode_query_component(k).ok()?;
         (decoded_key == name).then_some(v)
     })
 }
