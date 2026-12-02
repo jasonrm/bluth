@@ -67,10 +67,10 @@ pub struct EventLabPlayground {
 
 #[derive(Element)]
 pub struct EventLabTopRow {
-    #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 space-y-3")]
+    #[el(div, class = "min-h-36 rounded border border-gray-800 bg-gray-950/60 p-4 space-y-3")]
     #[default(PopoverSection::new())]
     pub popover: PopoverSection,
-    #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 space-y-3")]
+    #[el(div, class = "min-h-36 rounded border border-gray-800 bg-gray-950/60 p-4 space-y-3")]
     #[default(BubblingSection::new())]
     pub bubbling: BubblingSection,
 }
@@ -104,7 +104,7 @@ pub struct PopoverMenu {
     pub trigger: &'static str,
     #[el(
         div,
-        class = "mt-2 rounded border border-gray-700 bg-gray-900 p-3 text-xs text-gray-300 space-y-1",
+        class = "absolute left-0 top-full mt-2 z-20 w-64 shadow-xl rounded border border-gray-700 bg-gray-900 p-3 text-xs text-gray-300 space-y-1",
         show(EventLabSignals::MENU_OPEN)
     )]
     #[default(PopoverContent::new())]
@@ -187,7 +187,7 @@ pub struct CustomEventSection {
     )]
     #[default(CustomEventControls::new())]
     pub bus: CustomEventControls,
-    #[el(p, class = "text-xs font-mono text-cyan-300", text(EventLabSignals::CUSTOM_PAYLOAD))]
+    #[el(p, class = "min-h-9 text-xs font-mono text-cyan-300", text(EventLabSignals::CUSTOM_PAYLOAD))]
     pub payload: (),
     #[el(
         p,

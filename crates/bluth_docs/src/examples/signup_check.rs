@@ -59,12 +59,13 @@ pub struct SignupForm {
     #[el(div, class = "space-y-2")]
     #[default(SignupPasswordField::new())]
     pub password: SignupPasswordField,
-    #[el(div, class = "flex flex-wrap gap-3 items-center")]
+    #[el(div, class = "flex items-center gap-3 h-9")]
     #[default(SignupSubmitRow::new())]
     pub submit_row: SignupSubmitRow,
+    #[el(div, class = "min-h-10 flex items-center")]
     #[el(
         p,
-        class = "rounded bg-green-950/70 border border-green-800 px-3 py-2 text-sm text-green-300",
+        class = "w-full rounded bg-green-950/70 border border-green-800 px-3 py-2 text-sm text-green-300",
         show(NotEmpty(SignupSignals::SIGNUP_BANNER)),
         text(SignupSignals::SIGNUP_BANNER)
     )]
@@ -90,7 +91,7 @@ pub struct HandleField {
         input,
         type = "text",
         placeholder = "gopher_42",
-        class = "w-full rounded bg-gray-800 border border-gray-700 px-3 py-1.5 text-white",
+        class = "w-full h-9 rounded bg-gray-800 border border-gray-700 px-3 text-white",
         bind(SignupSignals::SIGNUP_HANDLE),
         indicator(SignupSignals::SIGNUP_BUSY),
         class_when("border-rose-500", SignupSignals::SIGNUP_HANDLE_ERROR),
@@ -101,6 +102,7 @@ pub struct HandleField {
         }
     )]
     pub input: (),
+    #[el(div, class = "min-h-5")]
     #[el(p, class = "text-xs text-rose-400", ErrorText(SignupSignals::SIGNUP_HANDLE_ERROR))]
     pub error: (),
 }
@@ -114,7 +116,7 @@ pub struct EmailField {
         input,
         type = "email",
         placeholder = "you@company.dev",
-        class = "w-full rounded bg-gray-800 border border-gray-700 px-3 py-1.5 text-white",
+        class = "w-full h-9 rounded bg-gray-800 border border-gray-700 px-3 text-white",
         bind(SignupSignals::SIGNUP_EMAIL),
         indicator(SignupSignals::SIGNUP_BUSY),
         class_when("border-rose-500", SignupSignals::SIGNUP_EMAIL_ERROR),
@@ -125,6 +127,7 @@ pub struct EmailField {
         }
     )]
     pub input: (),
+    #[el(div, class = "min-h-5")]
     #[el(p, class = "text-xs text-rose-400", ErrorText(SignupSignals::SIGNUP_EMAIL_ERROR))]
     pub error: (),
 }
@@ -138,7 +141,7 @@ pub struct SignupPasswordField {
         input,
         type = "password",
         placeholder = "At least 8 chars, mixed case & symbol",
-        class = "w-full rounded bg-gray-800 border border-gray-700 px-3 py-1.5 text-white",
+        class = "w-full h-9 rounded bg-gray-800 border border-gray-700 px-3 text-white",
         bind(SignupSignals::SIGNUP_PASS)
     )]
     pub input: (),
@@ -168,7 +171,7 @@ pub struct PasswordHeader {
     pub label: &'static str,
     #[el(
         span,
-        class = "font-mono text-gray-300",
+        class = "font-mono text-gray-300 tabular-nums",
         text(RawExpr("'strength ' + Math.min($passScore, 100) + '%'"))
     )]
     pub score: (),

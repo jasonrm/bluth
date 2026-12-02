@@ -73,15 +73,23 @@ pub enum RackRow {
 }
 
 #[derive(Element)]
-#[el(tr, RACK_ROW.at(*row_id), class = "border-t border-gray-800")]
+#[el(tr, RACK_ROW.at(*row_id), class = "h-12 border-t border-gray-800")]
 pub struct RackDisplayRow {
     #[data]
     pub row_id: u32,
-    #[el(td, class = "py-2.5 pr-4 font-mono text-sm text-white")]
+    #[el(td, class = "py-1.5 pr-3")]
+    #[el(
+        span,
+        class = "block h-8 leading-8 px-2.5 rounded border border-transparent font-mono text-sm text-white truncate"
+    )]
     pub hostname: String,
-    #[el(td, class = "py-2.5 pr-4 text-sm text-gray-300")]
+    #[el(td, class = "py-1.5 pr-3")]
+    #[el(
+        span,
+        class = "block h-8 leading-8 px-2.5 rounded border border-transparent text-sm text-gray-300 truncate"
+    )]
     pub role: String,
-    #[el(td, class = "py-2.5 text-right space-x-2")]
+    #[el(td, class = "py-1.5 text-right whitespace-nowrap space-x-2")]
     pub actions: RackRowActions,
 }
 
@@ -92,7 +100,7 @@ pub struct RackRowActions {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-gray-800 hover:bg-gray-700 disabled:opacity-40 px-2.5 py-1 text-xs text-white",
+        class = "w-16 h-8 rounded bg-gray-800 hover:bg-gray-700 disabled:opacity-40 text-xs text-white",
         indicator(RackSignals::RACK_BUSY),
         ds_attr("disabled", RawExpr("$rackBusy || $rackEditing !== 0")),
         On::new(Event::Click, RackRowEditUrl::new(*row_id))
@@ -102,7 +110,7 @@ pub struct RackRowActions {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-rose-900/70 hover:bg-rose-800 disabled:opacity-40 px-2.5 py-1 text-xs text-rose-200",
+        class = "w-16 h-8 rounded bg-rose-900/70 hover:bg-rose-800 disabled:opacity-40 text-xs text-rose-200",
         indicator(RackSignals::RACK_BUSY),
         ds_attr("disabled", RawExpr("$rackBusy || $rackEditing !== 0")),
         On::new(Event::Click, RackRowDeleteUrl::new(*row_id))
@@ -115,7 +123,7 @@ pub struct RackRowActions {
 #[el(
     tr,
     RACK_ROW.at(*row_id),
-    class = "border-t border-gray-800 bg-gray-800/50",
+    class = "h-12 border-t border-gray-800 bg-gray-800/50",
     On::new(
         Event::Keydown,
         RawExpr(format!(
@@ -127,23 +135,23 @@ pub struct RackRowActions {
 pub struct RackEditRow {
     #[data]
     pub row_id: u32,
-    #[el(td, class = "py-2 pr-3")]
+    #[el(td, class = "py-1.5 pr-3")]
     #[el(
         input,
         type = "text",
-        class = "w-full rounded bg-gray-900 px-2.5 py-1 font-mono text-sm text-white",
+        class = "w-full h-8 rounded border border-gray-700 bg-gray-900 px-2.5 font-mono text-sm text-white",
         bind(RackSignals::RACK_HOSTNAME)
     )]
     pub hostname_input: (),
-    #[el(td, class = "py-2 pr-3")]
+    #[el(td, class = "py-1.5 pr-3")]
     #[el(
         input,
         type = "text",
-        class = "w-full rounded bg-gray-900 px-2.5 py-1 text-sm text-white",
+        class = "w-full h-8 rounded border border-gray-700 bg-gray-900 px-2.5 text-sm text-white",
         bind(RackSignals::RACK_ROLE)
     )]
     pub role_input: (),
-    #[el(td, class = "py-2 text-right space-x-2")]
+    #[el(td, class = "py-1.5 text-right whitespace-nowrap space-x-2")]
     pub actions: RackEditActions,
 }
 
@@ -154,7 +162,7 @@ pub struct RackEditActions {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-green-700 hover:bg-green-600 px-2.5 py-1 text-xs text-white",
+        class = "w-16 h-8 rounded bg-green-700 hover:bg-green-600 text-xs text-white",
         indicator(RackSignals::RACK_BUSY),
         ds_attr("disabled", RackSignals::RACK_BUSY),
         On::new(Event::Click, RackRowSaveUrl::new(*row_id))
@@ -164,7 +172,7 @@ pub struct RackEditActions {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-gray-700 hover:bg-gray-600 px-2.5 py-1 text-xs text-white",
+        class = "w-16 h-8 rounded bg-gray-700 hover:bg-gray-600 text-xs text-white",
         On::new(Event::Click, RackRowCancelUrl::new(*row_id))
     )]
     #[default("Cancel")]
@@ -183,10 +191,10 @@ pub struct RackInventory {
     #[attr(signals)]
     #[default(RackSignals::default())]
     pub signals: RackSignals,
-    #[el(div, class = "flex items-center justify-between text-xs text-gray-400")]
+    #[el(div, class = "flex items-center justify-between gap-2 min-h-8 text-xs text-gray-400")]
     #[default(RackHeaderBar::new())]
     pub bar: RackHeaderBar,
-    #[el(div, class = "overflow-x-auto rounded border border-gray-800 bg-gray-950/60 px-3")]
+    #[el(div, class = "min-h-60 overflow-x-auto rounded border border-gray-800 bg-gray-950/60 px-3")]
     pub table: RackTable,
 }
 
@@ -198,7 +206,7 @@ pub struct RackHeaderBar {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-gray-800 hover:bg-gray-700 px-2.5 py-1 text-xs text-gray-200",
+        class = "shrink-0 rounded bg-gray-800 hover:bg-gray-700 px-2.5 py-1 text-xs text-gray-200",
         On::new(Event::Click, RackResetUrl)
     )]
     #[default("Restore All Rows")]
@@ -206,7 +214,7 @@ pub struct RackHeaderBar {
 }
 
 #[derive(Element)]
-#[el(table, class = "w-full text-left")]
+#[el(table, class = "w-full table-fixed text-left")]
 pub struct RackTable {
     #[el(thead, class = "text-xs uppercase text-gray-400")]
     #[el(tr)]
@@ -218,13 +226,13 @@ pub struct RackTable {
 
 #[derive(Element)]
 pub struct RackTableHead {
-    #[el(th, class = "py-2 pr-4")]
+    #[el(th, class = "py-2 pr-3 w-2/5")]
     #[default("Hostname")]
     pub host: &'static str,
-    #[el(th, class = "py-2 pr-4")]
+    #[el(th, class = "py-2 pr-3 w-2/5")]
     #[default("Role")]
     pub role: &'static str,
-    #[el(th, class = "py-2 text-right")]
+    #[el(th, class = "py-2 text-right w-36")]
     #[default("Actions")]
     pub actions: &'static str,
 }

@@ -57,28 +57,32 @@ pub enum WebhookCard {
 pub struct WebhookReadView {
     #[attr(signals)]
     pub signals: WebhookSignals,
-    #[el(dl, class = "grid sm:grid-cols-3 gap-3 text-sm")]
+    #[el(dl, class = "grid sm:grid-cols-2 gap-3")]
     pub fields: WebhookFieldList,
-    #[el(div, class = "flex flex-wrap gap-2 items-center")]
+    #[el(div, class = "flex items-center gap-2 h-9")]
     #[default(WebhookReadActions::new())]
     pub actions: WebhookReadActions,
 }
 
 #[derive(Element)]
 pub struct WebhookFieldList {
-    #[el(div, class = "rounded bg-gray-800/70 p-3")]
+    #[el(div, class = "min-w-0 rounded bg-gray-800/70 p-3 space-y-1.5")]
     pub name: WebhookField,
-    #[el(div, class = "rounded bg-gray-800/70 p-3 sm:col-span-2")]
-    pub url: WebhookField,
-    #[el(div, class = "rounded bg-gray-800/70 p-3")]
+    #[el(div, class = "min-w-0 rounded bg-gray-800/70 p-3 space-y-1.5")]
     pub region: WebhookField,
+    #[el(div, class = "min-w-0 rounded bg-gray-800/70 p-3 space-y-1.5 sm:col-span-2")]
+    pub url: WebhookField,
 }
 
 #[derive(Element)]
 pub struct WebhookField {
-    #[el(dt, class = "text-xs uppercase tracking-wide text-gray-400")]
+    #[el(dt, class = "text-xs uppercase tracking-wide text-gray-400 leading-4")]
     pub label: &'static str,
-    #[el(dd, class = "mt-1 font-mono text-white break-all")]
+    #[el(
+        dd,
+        class = "flex items-center h-9 px-3 rounded border border-transparent bg-gray-900/50 font-mono text-sm text-white overflow-hidden"
+    )]
+    #[el(span, class = "truncate")]
     pub value: String,
 }
 
@@ -87,7 +91,7 @@ pub struct WebhookReadActions {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-green-700 hover:bg-green-600 px-3 py-1.5 text-sm text-white",
+        class = "h-9 rounded bg-green-700 hover:bg-green-600 px-3 text-sm text-white",
         indicator(WebhookSignals::HOOK_BUSY),
         ds_attr("disabled", WebhookSignals::HOOK_BUSY),
         On::new(Event::Click, InlineCardEditUrl)
@@ -118,34 +122,34 @@ pub struct WebhookEditForm {
     #[el(div, class = "grid sm:grid-cols-2 gap-3")]
     #[default(WebhookEditFields::new())]
     pub fields: WebhookEditFields,
-    #[el(div, class = "flex flex-wrap gap-2 items-center")]
+    #[el(div, class = "flex items-center gap-2 h-9")]
     #[default(WebhookEditActions::new())]
     pub actions: WebhookEditActions,
 }
 
 #[derive(Element)]
 pub struct WebhookEditFields {
-    #[el(label, class = "block text-sm space-y-1")]
+    #[el(label, class = "min-w-0 block rounded bg-gray-800/70 p-3 space-y-1.5")]
     #[default(WebhookNameInput::new())]
     pub name: WebhookNameInput,
-    #[el(label, class = "block text-sm space-y-1")]
+    #[el(label, class = "min-w-0 block rounded bg-gray-800/70 p-3 space-y-1.5")]
     #[default(WebhookRegionSelect::new())]
     pub region: WebhookRegionSelect,
-    #[el(label, class = "block text-sm space-y-1 sm:col-span-2")]
+    #[el(label, class = "min-w-0 block rounded bg-gray-800/70 p-3 space-y-1.5 sm:col-span-2")]
     #[default(WebhookUrlInput::new())]
     pub url: WebhookUrlInput,
 }
 
 #[derive(Element)]
 pub struct WebhookNameInput {
-    #[el(span, class = "text-xs text-gray-400")]
+    #[el(span, class = "block text-xs uppercase tracking-wide text-gray-400 leading-4")]
     #[default("Endpoint Name")]
     pub label: &'static str,
     #[el(
         input,
         type = "text",
         required = true,
-        class = "w-full rounded bg-gray-800 px-3 py-1.5 text-white",
+        class = "w-full h-9 px-3 rounded border border-gray-700 bg-gray-900 font-mono text-sm text-white",
         ref_("hookNameInput"),
         bind(WebhookSignals::HOOK_NAME)
     )]
@@ -154,12 +158,12 @@ pub struct WebhookNameInput {
 
 #[derive(Element)]
 pub struct WebhookRegionSelect {
-    #[el(span, class = "text-xs text-gray-400")]
+    #[el(span, class = "block text-xs uppercase tracking-wide text-gray-400 leading-4")]
     #[default("Delivery Region")]
     pub label: &'static str,
     #[el(
         select,
-        class = "w-full rounded bg-gray-800 px-3 py-1.5 text-white",
+        class = "w-full h-9 px-3 rounded border border-gray-700 bg-gray-900 font-mono text-sm text-white",
         bind(WebhookSignals::HOOK_REGION)
     )]
     #[default(WebhookRegionOptions::new())]
@@ -181,14 +185,14 @@ pub struct WebhookRegionOptions {
 
 #[derive(Element)]
 pub struct WebhookUrlInput {
-    #[el(span, class = "text-xs text-gray-400")]
+    #[el(span, class = "block text-xs uppercase tracking-wide text-gray-400 leading-4")]
     #[default("Target HTTPS URL")]
     pub label: &'static str,
     #[el(
         input,
         type = "url",
         required = true,
-        class = "w-full rounded bg-gray-800 px-3 py-1.5 text-white font-mono text-sm",
+        class = "w-full h-9 px-3 rounded border border-gray-700 bg-gray-900 font-mono text-sm text-white",
         bind(WebhookSignals::HOOK_URL)
     )]
     pub input: (),
@@ -199,7 +203,7 @@ pub struct WebhookEditActions {
     #[el(
         button,
         type = "submit",
-        class = "rounded bg-green-700 hover:bg-green-600 px-3 py-1.5 text-sm text-white",
+        class = "h-9 rounded bg-green-700 hover:bg-green-600 px-3 text-sm text-white",
         indicator(WebhookSignals::HOOK_BUSY),
         ds_attr("disabled", WebhookSignals::HOOK_BUSY)
     )]
@@ -208,7 +212,7 @@ pub struct WebhookEditActions {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-gray-700 hover:bg-gray-600 px-3 py-1.5 text-sm text-white",
+        class = "h-9 rounded bg-gray-700 hover:bg-gray-600 px-3 text-sm text-white",
         On::new(Event::Click, InlineCardViewUrl)
     )]
     #[default("Cancel")]
@@ -255,13 +259,13 @@ impl InlineCard {
                 label: "Endpoint Name",
                 value: signals.hook_name.clone(),
             },
-            url: WebhookField {
-                label: "Target URL",
-                value: signals.hook_url.clone(),
-            },
             region: WebhookField {
-                label: "Region",
+                label: "Delivery Region",
                 value: signals.hook_region.clone(),
+            },
+            url: WebhookField {
+                label: "Target HTTPS URL",
+                value: signals.hook_url.clone(),
             },
         };
         WebhookCard::Read(WebhookReadView::new(

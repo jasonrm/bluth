@@ -152,10 +152,10 @@ pub struct PlanNotesInput {
 
 #[derive(Element)]
 pub struct AuditReadouts {
-    #[el(div, class = "rounded bg-gray-800/70 p-3 space-y-1")]
+    #[el(div, class = "min-h-24 rounded bg-gray-800/70 p-3 space-y-1")]
     #[default(EffectSummaryCard::new())]
     pub summary: EffectSummaryCard,
-    #[el(div, class = "rounded bg-gray-800/70 p-3 space-y-1")]
+    #[el(div, class = "min-h-24 rounded bg-gray-800/70 p-3 space-y-1")]
     #[default(PatchLogCard::new())]
     pub log: PatchLogCard,
 }
@@ -165,7 +165,7 @@ pub struct EffectSummaryCard {
     #[el(p, class = "text-xs uppercase text-gray-400")]
     #[default("data-effect Summary")]
     pub title: &'static str,
-    #[el(p, class = "font-mono text-green-300", text(PlanAuditSignals::AUDIT_SUMMARY))]
+    #[el(p, class = "font-mono tabular-nums text-green-300", text(PlanAuditSignals::AUDIT_SUMMARY))]
     pub value: (),
 }
 
@@ -182,7 +182,7 @@ pub struct PatchLogCard {
 pub struct PeekComparison {
     #[el(
         span,
-        class = "font-mono text-gray-300",
+        class = "font-mono tabular-nums text-gray-300",
         text(RawExpr(format!(
             "'Snapshot #' + $auditSnapshotTick + ' (@peek seats=' + {} + ')'",
             Peek(PlanAuditSignals::PLAN_SEATS)
@@ -192,7 +192,7 @@ pub struct PeekComparison {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-purple-700 hover:bg-purple-600 px-2.5 py-1 text-xs text-white",
+        class = "shrink-0 rounded bg-purple-700 hover:bg-purple-600 px-2.5 py-1 text-xs text-white",
         On::new(Event::Click, RawExpr("$auditSnapshotTick++"))
     )]
     #[default("Refresh @peek Snapshot")]
@@ -206,7 +206,7 @@ pub struct FilteredJsonBox {
     pub heading: &'static str,
     #[el(
         pre,
-        class = "rounded bg-gray-950 p-3 text-xs text-cyan-300 overflow-x-auto",
+        class = "min-h-12 flex items-center rounded bg-gray-950 p-3 text-xs text-cyan-300 overflow-x-auto",
         JsonSignals {
             filter: SignalFilter {
                 include: Some("^plan"),

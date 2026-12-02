@@ -72,17 +72,17 @@ pub struct CrateInspector {
     #[attr(signals)]
     #[default(CrateTabsSignals::default())]
     pub signals: CrateTabsSignals,
-    #[el(div, class = "flex flex-wrap items-center justify-between gap-2")]
+    #[el(div, class = "flex flex-wrap items-center justify-between gap-2 min-h-9")]
     #[default(CrateTabBar::new())]
     pub bar: CrateTabBar,
-    #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 min-h-36")]
+    #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 min-h-56")]
     #[default(Deferred::new(
         TAB_PANEL,
         CrateTabPanelUrl::new(0),
         "Loading Overview panel via data-init…",
     ))]
     pub panel: Deferred<CrateTabPanel, CrateTabPanelUrl, &'static str>,
-    #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 text-xs text-cyan-300")]
+    #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 min-h-20 flex items-center text-xs text-cyan-300")]
     #[default(Deferred {
         trigger: LoadTrigger::Visible,
         ..Deferred::new(
@@ -99,7 +99,7 @@ pub struct CrateTabBar {
     #[el(div, role = "tablist", class = "flex flex-wrap gap-2")]
     #[default(TabButtons::new())]
     pub tabs: TabButtons,
-    #[el(div, class = "flex items-center gap-2 text-xs")]
+    #[el(div, class = "flex items-center justify-end gap-2 min-w-44 h-6 text-xs")]
     #[default(TabStatus::new())]
     pub status: TabStatus,
 }

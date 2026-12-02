@@ -47,7 +47,7 @@ impl Default for PipelineSignals {
 }
 
 #[derive(Element)]
-#[el(div, STAGE_CARD.at(*index), class = "rounded border p-3 text-sm transition-colors")]
+#[el(div, STAGE_CARD.at(*index), class = "min-h-24 flex flex-col justify-between rounded border p-3 text-sm transition-colors")]
 pub struct PipelineStage {
     #[data]
     pub index: usize,
@@ -73,7 +73,7 @@ pub struct PipelineDemo {
     #[attr(signals)]
     #[default(PipelineSignals::default())]
     pub signals: PipelineSignals,
-    #[el(div, class = "flex flex-wrap gap-3 items-center")]
+    #[el(div, class = "flex items-center gap-3 h-9")]
     #[default(PipelineControls::new())]
     pub controls: PipelineControls,
     #[el(div, class = "space-y-1.5")]
@@ -88,7 +88,7 @@ pub struct PipelineControls {
     #[el(
         button,
         type = "button",
-        class = "rounded bg-green-700 hover:bg-green-600 disabled:opacity-40 px-3 py-1.5 text-sm text-white",
+        class = "shrink-0 h-9 rounded bg-green-700 hover:bg-green-600 disabled:opacity-40 px-3 text-sm text-white",
         indicator(PipelineSignals::BUILD_RUNNING),
         ds_attr("disabled", PipelineSignals::BUILD_RUNNING),
         On::new(
@@ -105,14 +105,14 @@ pub struct PipelineControls {
     )]
     #[default("Run Release Build")]
     pub run: &'static str,
-    #[el(span, class = "text-xs text-amber-300", show(PipelineSignals::BUILD_RUNNING))]
-    #[default("Streaming SSE frames (watch the browser tab title too)…")]
+    #[el(span, class = "text-xs text-amber-300 truncate", show(PipelineSignals::BUILD_RUNNING))]
+    #[default("Streaming SSE frames & tab title…")]
     pub streaming: &'static str,
 }
 
 #[derive(Element)]
 pub struct PipelineProgress {
-    #[el(div, class = "flex items-center justify-between text-xs")]
+    #[el(div, class = "flex items-center justify-between gap-2 h-5 text-xs")]
     #[default(ProgressLabels::new())]
     pub labels: ProgressLabels,
     #[el(div, class = "h-3 w-full rounded bg-gray-800 overflow-hidden")]
@@ -132,9 +132,9 @@ pub struct ProgressFill {
 
 #[derive(Element)]
 pub struct ProgressLabels {
-    #[el(span, class = "text-gray-300", text(PipelineSignals::BUILD_STATUS))]
+    #[el(span, class = "text-gray-300 truncate", text(PipelineSignals::BUILD_STATUS))]
     pub status: (),
-    #[el(span, class = "font-mono text-green-400", text(RawExpr("$buildPct + '%' ")))]
+    #[el(span, class = "shrink-0 font-mono text-green-400 tabular-nums", text(RawExpr("$buildPct + '%' ")))]
     pub percent: (),
 }
 

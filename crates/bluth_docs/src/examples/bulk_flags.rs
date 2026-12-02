@@ -112,9 +112,9 @@ pub struct FlagCheckbox {
 
 #[derive(Element)]
 pub enum FlagBadge {
-    #[el(span, class = "inline-block rounded-full bg-green-900/70 px-2.5 py-0.5 text-xs font-medium text-green-300")]
+    #[el(span, class = "inline-block w-20 text-center rounded-full bg-green-900/70 py-0.5 text-xs font-medium text-green-300")]
     Enabled(&'static str),
-    #[el(span, class = "inline-block rounded-full bg-gray-800 px-2.5 py-0.5 text-xs font-medium text-gray-400")]
+    #[el(span, class = "inline-block w-20 text-center rounded-full bg-gray-800 py-0.5 text-xs font-medium text-gray-400")]
     Disabled(&'static str),
 }
 
@@ -145,7 +145,7 @@ pub struct FlagConsole {
     pub toolbar: FlagToolbar,
     #[el(div, class = "overflow-x-auto rounded border border-gray-800 bg-gray-950/60 px-3")]
     pub table: FlagTable,
-    #[el(p, class = "text-xs text-cyan-300", text(FlagConsoleSignals::FLAG_NOTICE))]
+    #[el(p, class = "min-h-5 text-xs text-cyan-300", text(FlagConsoleSignals::FLAG_NOTICE))]
     pub notice: (),
 }
 
@@ -217,7 +217,7 @@ pub struct FlagSelectionButtons {
 pub struct FlagBulkActions {
     #[el(
         span,
-        class = "text-xs text-gray-400",
+        class = "w-20 text-right text-xs text-gray-400 tabular-nums",
         text(RawExpr("$flagSelectedCount + ' selected'"))
     )]
     pub count: (),

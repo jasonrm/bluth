@@ -61,12 +61,12 @@ pub struct MorphShell {
 
 #[derive(Element)]
 pub struct MorphHeader {
-    #[el(div, class = "space-y-0.5")]
+    #[el(div, class = "min-w-0 flex-1 space-y-0.5")]
     pub info: MorphRevisionInfo,
     #[el(
         button,
         type = "button",
-        class = "rounded bg-green-700 hover:bg-green-600 px-3 py-1.5 text-xs text-white",
+        class = "shrink-0 rounded bg-green-700 hover:bg-green-600 px-3 py-1.5 text-xs text-white",
         On::new(
             Event::Click,
             ActionRequest::new(
@@ -88,9 +88,9 @@ pub struct MorphHeader {
 
 #[derive(Element)]
 pub struct MorphRevisionInfo {
-    #[el(p, class = "font-mono text-sm text-green-400")]
+    #[el(p, class = "font-mono tabular-nums text-sm text-green-400")]
     pub revision: String,
-    #[el(p, class = "text-xs text-gray-400")]
+    #[el(p, class = "text-xs text-gray-400 truncate")]
     pub tag_echo: String,
 }
 
@@ -157,7 +157,7 @@ pub struct SelfIgnoreChild {
     #[el(p, class = "text-gray-400")]
     #[default("data-ignore__self ignores only this wrapper while children stay reactive:")]
     pub caption: &'static str,
-    #[el(p, class = "mt-1 font-mono text-green-300", text(IslandSignals::ISLAND_TAG))]
+    #[el(p, class = "mt-1 h-5 font-mono text-green-300 truncate", text(IslandSignals::ISLAND_TAG))]
     pub reactive_child: (),
 }
 

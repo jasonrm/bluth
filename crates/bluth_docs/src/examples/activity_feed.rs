@@ -80,24 +80,12 @@ pub enum ActivityFooter {
 pub struct ActivityLoader {
     #[data]
     pub next_page: u32,
-    #[el(
-        div,
-        class = "rounded border border-dashed border-gray-700 py-2 text-xs text-gray-400",
-        show(FeedSignals::FEED_AUTO),
-        OnIntersect {
-            once: true,
-            threshold: Some(50),
-            ..OnIntersect::new(RawExpr(format!(
-                "$feedAuto && @get('{}')",
-                ActivityBatchUrl::new(*next_page)
-            )))
-        }
-    )]
-    pub sentinel: String,
+    #[el(div, class = "min-h-9 flex items-center")]
+    pub sentinel: ActivitySentinel,
     #[el(
         button,
         type = "button",
-        class = "rounded bg-gray-800 hover:bg-gray-700 px-3 py-1.5 text-xs text-white",
+        class = "h-8 rounded bg-gray-800 hover:bg-gray-700 px-3 text-xs text-white",
         indicator(FeedSignals::FEED_LOADING),
         ds_attr("aria-disabled", FeedSignals::FEED_LOADING),
         On::new(Event::Click, ActivityBatchUrl::new(*next_page))
@@ -106,15 +94,36 @@ pub struct ActivityLoader {
 }
 
 #[derive(Element)]
+#[el(
+    div,
+    class = "w-full rounded border border-dashed border-gray-700 py-2 text-xs text-gray-400",
+    show(FeedSignals::FEED_AUTO),
+    OnIntersect {
+        once: true,
+        threshold: Some(50),
+        ..OnIntersect::new(RawExpr(format!(
+            "$feedAuto && @get('{}')",
+            ActivityBatchUrl::new(*next_page)
+        )))
+    }
+)]
+pub struct ActivitySentinel {
+    #[data]
+    pub next_page: u32,
+    #[el]
+    pub text: String,
+}
+
+#[derive(Element)]
 #[el(div, class = "space-y-4")]
 pub struct ActivityFeedDemo {
     #[attr(signals)]
     #[default(FeedSignals::default())]
     pub signals: FeedSignals,
-    #[el(div, class = "flex items-center justify-between text-xs text-gray-400")]
+    #[el(div, class = "flex items-center justify-between min-h-6 text-xs text-gray-400")]
     #[default(FeedControls::new())]
     pub controls: FeedControls,
-    #[el(div, class = "max-h-72 overflow-y-auto rounded border border-gray-800 bg-gray-950/60 p-3")]
+    #[el(div, class = "h-72 overflow-y-auto rounded border border-gray-800 bg-gray-950/60 p-3")]
     pub viewport: FeedViewport,
 }
 
@@ -188,7 +197,13 @@ impl ActivityFeed {
             let next_page = page + 1;
             ActivityFooter::More(ActivityLoader {
                 next_page,
-                sentinel: format!("Scroll sentinel — loads batch {} automatically", next_page + 1),
+                sentinel: ActivitySentinel {
+                    next_page,
+                    text: format!(
+                        "Scroll sentinel — loads batch {} automatically",
+                        next_page + 1
+                    ),
+                },
                 load_more: format!("Load Batch {} ({end}/{TOTAL_ENTRIES})", next_page + 1),
             })
         } else {

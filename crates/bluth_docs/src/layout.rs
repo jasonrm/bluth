@@ -41,7 +41,7 @@ pub struct SiteNav {
 }
 
 #[derive(Element)]
-#[el(html, lang = "en")]
+#[el(html, lang = "en", class = "overflow-y-scroll")]
 pub struct AppDocument<P> {
     #[el(head)]
     pub head: AppHead,

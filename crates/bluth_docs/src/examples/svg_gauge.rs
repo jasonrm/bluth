@@ -129,17 +129,21 @@ pub struct TelemetryPlayground {
 pub struct TelemetryStage {
     #[el]
     pub svg: TelemetrySvg,
-    #[el(div, class = "flex items-center gap-4 text-xs text-gray-400")]
+    #[el(div, class = "w-full flex items-center justify-between gap-2 min-h-5 text-xs text-gray-400")]
     #[default(TelemetryCaption::new())]
     pub caption: TelemetryCaption,
 }
 
 #[derive(Element)]
 pub struct TelemetryCaption {
-    #[el(span, text(RawExpr("'Sample #' + $gaugeStep + ' — CPU ' + $gaugeLoad + '%' ")))]
+    #[el(
+        span,
+        class = "font-mono tabular-nums",
+        text(RawExpr("'Sample #' + $gaugeStep + ' — CPU ' + $gaugeLoad + '%' "))
+    )]
     pub metric: (),
-    #[el(span, class = "text-green-400", show(GaugeSignals::GAUGE_LIVE))]
-    #[default("Live polling every 2s via data-on-interval")]
+    #[el(span, class = "text-green-400 truncate", show(GaugeSignals::GAUGE_LIVE))]
+    #[default("Live polling every 2s")]
     pub live_badge: &'static str,
 }
 
