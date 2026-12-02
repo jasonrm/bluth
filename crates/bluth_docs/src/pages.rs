@@ -5,7 +5,7 @@ use bluth::{Element, Route, View};
 use crate::catalog::CodeBlock;
 use crate::layout::{AppLayout, SiteNav};
 use crate::search::{Search, SearchSection};
-use crate::ticker::{TICKER_TEXT, TickerUrl};
+use crate::ticker::{FlipboardFrame, TICKER_TEXT, TickerUrl};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
 #[route(GET "/")]
@@ -39,9 +39,9 @@ pub struct TickerSection {
     #[el(h2, class = "text-xl font-semibold text-white mb-3")]
     #[default("SSE Demo")]
     pub heading: &'static str,
-    #[el(div, class = "text-2xl font-mono text-green-400")]
+    #[el(div, class = "text-2xl font-mono text-green-400 min-h-10")]
     #[default(Deferred::new(TICKER_TEXT, TickerUrl, ()))]
-    pub slot: Deferred<(), TickerUrl, ()>,
+    pub slot: Deferred<FlipboardFrame, TickerUrl, ()>,
 }
 
 #[derive(Element)]
