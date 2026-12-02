@@ -106,10 +106,17 @@ test("home page streams flipboard and filters search via Datastar", async ({ pag
   guard.assertClean();
 });
 
-test("catalog page ticks via data-on-interval", async ({ page }) => {
+test("elements guide renders live components, SVG, routes, and Pretty HTML without errors", async ({
+  page,
+}) => {
   const guard = await attachGuards(page);
-  await page.goto("/catalog");
-  await expect(page.locator("#catalog-tick")).toContainText(/^tick \d+$/);
+  await page.goto("/elements");
+  await expect(page.locator("#release-51")).toContainText("Auto-escaped: <script>alert(1)</script>");
+  await expect(page.locator("#enums")).toContainText("40 compile-fail doctests");
+  await expect(page.locator("#contracts svg")).toHaveCount(1);
+  await expect(page.locator("#routes")).toContainText("/releases/jasonrm/bluth?tab=notes%20%26%20diff");
+  await expect(page.locator("#combinators")).toContainText("fmt::from_fn → 0.42 ms");
+  await expect(page.locator("#views")).toContainText("View<AppLayout>");
   guard.assertClean();
 });
 

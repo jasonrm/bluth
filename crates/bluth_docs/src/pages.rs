@@ -2,8 +2,7 @@ use axum::response::IntoResponse;
 use bluth::datastar::Deferred;
 use bluth::{Element, Route, View};
 
-use crate::catalog::CodeBlock;
-use crate::layout::{AppLayout, SiteNav};
+use crate::layout::{AppLayout, CodeBlock, SiteNav};
 use crate::search::{Search, SearchSection};
 use crate::ticker::{FlipboardFrame, TICKER_TEXT, TickerUrl};
 
@@ -102,7 +101,7 @@ mod tests {
         let html = home_page().to_string();
         assert!(html.contains(r#"<nav class="mb-8 flex gap-4 text-gray-400">"#));
         assert!(html.contains(r#"<a href="/" class="underline hover:text-white">Home</a>"#));
-        assert!(html.contains(r#"<a href="/catalog" class="underline hover:text-white">Catalog</a>"#));
+        assert!(html.contains(r#"<a href="/elements" class="underline hover:text-white">Elements</a>"#));
         assert!(html.contains(r#"<a href="/examples" class="underline hover:text-white">Examples</a>"#));
         assert!(html.contains(r#"<h1 class="text-4xl font-bold text-white">bluth</h1>"#));
         assert!(html.contains(r#"<div id="ticker-text" data-init="@get('/ticker')"></div>"#));

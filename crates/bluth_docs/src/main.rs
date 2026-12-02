@@ -1,7 +1,7 @@
 mod assets;
-mod catalog;
 #[cfg(test)]
 mod contracts;
+mod elements;
 mod error;
 mod examples;
 mod layout;
@@ -15,7 +15,7 @@ use axum::routing::get;
 use bluth::Endpoint;
 
 use crate::assets::Asset;
-use crate::catalog::{Catalog, CatalogTickUrl, CatalogUrl};
+use crate::elements::{Elements, ElementsUrl};
 use crate::error::Error;
 use crate::examples::Examples;
 use crate::pages::{Home, HomeUrl};
@@ -26,8 +26,7 @@ use crate::ticker::{Ticker, TickerUrl};
 pub fn app() -> Router {
     Router::new()
         .merge(Endpoint::<HomeUrl>::router(Home::get))
-        .merge(Endpoint::<CatalogUrl>::router(Catalog::get))
-        .merge(Endpoint::<CatalogTickUrl>::router(Catalog::tick))
+        .merge(Endpoint::<ElementsUrl>::router(Elements::get))
         .merge(Examples::router())
         .merge(Reference::router())
         .merge(Endpoint::<SearchUrl>::router(Search::post))

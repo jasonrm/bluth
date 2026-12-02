@@ -14,8 +14,7 @@ use axum::Router;
 use axum::response::IntoResponse;
 use bluth::{Element, Endpoint, Route, View};
 
-use crate::catalog::CodeBlock;
-use crate::layout::{AppLayout, SiteNav};
+use crate::layout::{AppLayout, CodeBlock, SiteNav};
 
 use activity_feed::{ActivityBatchUrl, ActivityFeed, ActivityFeedPageUrl};
 use build_pipeline::{BuildPipeline, BuildPipelinePageUrl, BuildPipelineRunUrl};

@@ -9,7 +9,7 @@ use crate::app;
 
 const ALL_PAGES: &[&str] = &[
     "/",
-    "/catalog",
+    "/elements",
     "/reference",
     "/examples",
     "/examples/inline-card",

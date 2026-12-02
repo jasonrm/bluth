@@ -7,8 +7,7 @@ use axum::Router;
 use axum::response::IntoResponse;
 use bluth::{Element, Endpoint, Route, View};
 
-use crate::catalog::CodeBlock;
-use crate::layout::{AppLayout, SiteNav};
+use crate::layout::{AppLayout, CodeBlock, SiteNav};
 
 use dom::{DomDemo, DomGroup, ValidateUrl};
 use events::{EventsDemo, EventsGroup, HeartbeatUrl};

@@ -6,10 +6,28 @@ use bluth::datastar::Target;
 use bluth::{Element, Html, Layout};
 
 use crate::assets::Asset;
-use crate::catalog::CatalogUrl;
+use crate::elements::ElementsUrl;
 use crate::examples::ExamplesUrl;
 use crate::pages::HomeUrl;
 use crate::reference::ReferenceUrl;
+
+#[derive(Element)]
+#[el(pre)]
+pub struct CodeBlock {
+    #[attr(class)]
+    pub class: &'static str,
+    #[el(code, class = "text-sm text-green-400")]
+    pub source: &'static str,
+}
+
+#[derive(Element)]
+#[el(pre)]
+pub struct OwnedCodeBlock {
+    #[attr(class)]
+    pub class: &'static str,
+    #[el(code, class = "text-sm text-cyan-300")]
+    pub source: String,
+}
 
 #[derive(Element)]
 #[el(a)]
@@ -30,8 +48,8 @@ pub struct SiteNav {
     #[default(NavLink::new(HomeUrl, "Home"))]
     pub home: NavLink<HomeUrl>,
     #[el]
-    #[default(NavLink::new(CatalogUrl, "Catalog"))]
-    pub catalog: NavLink<CatalogUrl>,
+    #[default(NavLink::new(ElementsUrl, "Elements"))]
+    pub elements: NavLink<ElementsUrl>,
     #[el]
     #[default(NavLink::new(ExamplesUrl, "Examples"))]
     pub examples: NavLink<ExamplesUrl>,
