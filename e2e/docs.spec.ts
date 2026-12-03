@@ -101,6 +101,17 @@ test("home page streams flipboard and renders live components, SVG, routes, and 
   await expect(page.locator("#release-51")).toContainText("Auto-escaped: <script>alert(1)</script>");
   await expect(page.locator("#enums")).toContainText("40 compile-fail doctests");
   await expect(page.locator("#contracts svg")).toHaveCount(1);
+  const svgRect = await page.locator("#contracts svg rect").boundingBox();
+  const svgTick = await page.locator("#contracts svg path").boundingBox();
+  const svgText = await page.locator("#contracts svg text").boundingBox();
+  expect(svgRect).not.toBeNull();
+  expect(svgTick).not.toBeNull();
+  expect(svgText).not.toBeNull();
+  const svgPadLeft = svgTick!.x - svgRect!.x;
+  const svgPadRight = svgRect!.x + svgRect!.width - (svgText!.x + svgText!.width);
+  expect(svgPadLeft).toBeGreaterThan(14);
+  expect(svgPadRight).toBeGreaterThan(14);
+  expect(Math.abs(svgPadLeft - svgPadRight)).toBeLessThan(6);
   await expect(page.locator("#routes")).toContainText("/releases/jasonrm/bluth?tab=notes%20%26%20diff");
   await expect(page.locator("#combinators")).toContainText("fmt::from_fn → 0.42 ms");
   await expect(page.locator("#views")).toContainText("View<AppLayout>");

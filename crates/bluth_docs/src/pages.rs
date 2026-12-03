@@ -114,13 +114,13 @@ pub enum BuildBadge {
 // ---------------------------------------------------------------------------
 
 #[derive(Element)]
-#[el(svg, viewBox = "0 0 120 36", class = "h-9 w-30")]
+#[el(svg, viewBox = "0 0 144 36", class = "h-9 w-36")]
 pub struct CheckmarkMark {
-    #[el(rect, x = "2", y = "2", width = "116", height = "32", rx = "8", fill = "#14532d", stroke = "#22c55e", stroke-width = "1.5")]
+    #[el(rect, x = "2", y = "2", width = "140", height = "32", rx = "8", fill = "#14532d", stroke = "#22c55e", stroke-width = "1.5")]
     pub frame: (),
-    #[el(path, d = "M20 18 L27 25 L41 11", fill = "none", stroke = "#4ade80", stroke-width = "2.5", stroke-linecap = "round", stroke-linejoin = "round")]
+    #[el(path, d = "M24 18 L31 25 L45 11", fill = "none", stroke = "#4ade80", stroke-width = "2.5", stroke-linecap = "round", stroke-linejoin = "round")]
     pub tick: (),
-    #[el(text, x = "52", y = "22", fill = "#dcfce7", class = "text-xs font-mono")]
+    #[el(text, x = "56", y = "22", fill = "#dcfce7", class = "text-xs font-mono")]
     #[default("typed svg")]
     pub label: &'static str,
 }
@@ -147,19 +147,19 @@ pub struct ContractsPreview {
 }
 
 const SVG_SOURCE: &str = r##"#[derive(Element)]
-#[el(svg, viewBox = "0 0 120 36", class = "h-9 w-30")]
+#[el(svg, viewBox = "0 0 144 36", class = "h-9 w-36")]
 pub struct CheckmarkMark {
     #[el(
-        rect, x = "2", y = "2", width = "116", height = "32", rx = "8",
+        rect, x = "2", y = "2", width = "140", height = "32", rx = "8",
         fill = "#14532d", stroke = "#22c55e", stroke-width = "1.5"
     )]
     pub frame: (),
     #[el(
-        path, d = "M20 18 L27 25 L41 11", fill = "none",
+        path, d = "M24 18 L31 25 L45 11", fill = "none",
         stroke = "#4ade80", stroke-width = "2.5", stroke-linecap = "round"
     )]
     pub tick: (),
-    #[el(text, x = "52", y = "22", fill = "#dcfce7", class = "text-xs font-mono")]
+    #[el(text, x = "56", y = "22", fill = "#dcfce7", class = "text-xs font-mono")]
     #[default("typed svg")]
     pub label: &'static str,
 }"##;
@@ -494,7 +494,7 @@ mod tests {
         assert!(html.contains("border-green-800 bg-green-950/30"));
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(html.contains("40 compile-fail doctests"));
-        assert!(html.contains(r#"viewBox="0 0 120 36""#));
+        assert!(html.contains(r#"viewBox="0 0 144 36""#));
         assert!(html.contains("/releases/jasonrm/bluth?tab=notes%20%26%20diff"));
         assert!(html.contains("fmt::from_fn → 0.42 ms"));
         assert!(html.contains("<!-- trusted raw comment -->"));
