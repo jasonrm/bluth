@@ -329,7 +329,6 @@ impl BulkFlags {
         let initial = FlagConsoleSignals::default();
         ExamplePage::new(
             "Feature Flag Console",
-            "Select rows individually or with @setAll / @toggleAll, track the selection count via data-computed, and bulk-enable or disable flags with a single @patch SSE response.",
             ATTRIBUTES,
             FlagConsole::new(FlagTable::new(Self::rows(&initial))),
             SOURCE,

@@ -127,19 +127,9 @@ pub struct ContractsPreview {
     #[el(table, class = "w-full text-left")]
     #[el(tbody)]
     pub rules: Vec<ContractRule>,
-    #[el(div, class = "flex items-center gap-3")]
-    #[default(SvgDemoRow::new())]
-    pub svg_row: SvgDemoRow,
-}
-
-#[derive(Element)]
-pub struct SvgDemoRow {
-    #[el]
+    #[el(div, class = "flex items-center")]
     #[default(CheckmarkMark::new())]
     pub mark: CheckmarkMark,
-    #[el(span, class = "text-xs text-gray-400")]
-    #[default("Typed SVG elements and attributes (viewBox, stroke-width, stroke-linecap) validate at compile time.")]
-    pub caption: &'static str,
 }
 
 const SVG_SOURCE: &str = r##"#[derive(Element)]
@@ -215,20 +205,12 @@ pub async fn get(view: View<AppLayout>) -> impl IntoResponse {
 #[derive(Element)]
 #[el(article, class = "p-6 bg-gray-900 rounded-lg border border-gray-800 space-y-4")]
 pub struct ShowcaseCard<T> {
-    #[el(div, class = "space-y-1")]
-    pub header: ShowcaseHeader,
+    #[el(h3, class = "text-lg font-semibold text-white")]
+    pub title: &'static str,
     #[el(div, class = "rounded border border-gray-800 bg-gray-950/60 p-4 text-gray-200")]
     pub live: T,
     #[el(div, class = "grid lg:grid-cols-2 gap-4")]
     pub panels: ShowcasePanels,
-}
-
-#[derive(Element)]
-pub struct ShowcaseHeader {
-    #[el(h3, class = "text-lg font-semibold text-white")]
-    pub title: &'static str,
-    #[el(p, class = "text-sm text-gray-400")]
-    pub summary: &'static str,
 }
 
 #[derive(Element)]
@@ -259,13 +241,12 @@ pub struct HtmlPanel {
 
 fn showcase_card<T: Html>(
     title: &'static str,
-    summary: &'static str,
     live: T,
     rust_source: &'static str,
     rendered_html: String,
 ) -> ShowcaseCard<T> {
     ShowcaseCard {
-        header: ShowcaseHeader { title, summary },
+        title,
         live,
         panels: ShowcasePanels {
             rust: RustPanel::new(CodeBlock {
@@ -307,11 +288,8 @@ pub struct ElementsJumpNav {
 #[el(section, id = "views", class = "p-6 bg-gray-900 rounded-lg border border-gray-800 space-y-3")]
 pub struct ViewsSection {
     #[el(h2, class = "text-lg font-semibold text-white")]
-    #[default("Full-Page & Partial Navigation via View<Layout>")]
+    #[default("View<Layout>")]
     pub heading: &'static str,
-    #[el(p, class = "text-sm text-gray-400 leading-relaxed")]
-    #[default("Implement Layout once on your document shell (or use BareLayout in unit tests). Handlers return view.page(title, body) and Bluth switches automatically between <!doctype html> documents and Datastar SSE morphs.")]
-    pub body: &'static str,
     #[el]
     #[default(CodeBlock {
         class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
@@ -347,30 +325,30 @@ impl Elements {
             rules: vec![
                 ContractRule {
                     invalid: r#"#[el(dv)]"#,
-                    reason: "Unknown HTML5/SVG tag fails at compile time.",
+                    reason: "unknown tag",
                 },
                 ContractRule {
                     invalid: r#"#[el(div, href = "/")]"#,
-                    reason: "Per-tag HTML5 contract rejects `href` on `<div>`.",
+                    reason: "`href` not valid on `<div>`",
                 },
                 ContractRule {
                     invalid: r#"#[el(button, type = "submt")]"#,
-                    reason: "Literal enum values on `type`, `method`, `loading`, `target` are checked.",
+                    reason: "invalid literal for `type`",
                 },
                 ContractRule {
                     invalid: r#"#[el(input)] struct Bad { #[el] x: &str }"#,
-                    reason: "HTML5 void elements cannot declare child fields.",
+                    reason: "void element cannot have children",
                 },
                 ContractRule {
                     invalid: r#"#[el(button, disabled = "false")]"#,
-                    reason: "Boolean attributes require `bool`, preventing truthy string bugs.",
+                    reason: "boolean attribute requires `bool`",
                 },
                 ContractRule {
                     invalid: r#"#[el(button, data-on:click = "...")]"#,
-                    reason: "Raw Datastar strings are rejected; use typed `On`, `Bind`, `ComputedKey`.",
+                    reason: "raw Datastar string; use `On`, `Bind`, `ComputedKey`",
                 },
             ],
-            svg_row: SvgDemoRow::new(),
+            mark: CheckmarkMark::new(),
         };
 
         let url = ReleaseUrl {
@@ -423,16 +401,7 @@ impl Elements {
 
         (
             SiteNav::new(),
-            div(
-                class("mb-6 max-w-3xl"),
-                (
-                    bluth::el::h1(class("text-4xl font-bold text-white mb-2"), "Elements & HTML"),
-                    bluth::el::p(
-                        class("text-gray-400 leading-relaxed"),
-                        "Bluth is typed HTML, not a template engine. Every preview below renders from a real Rust struct, enum, or combinator — and its HTML column is formatted live via bluth::Pretty.",
-                    ),
-                ),
-            ),
+            bluth::el::h1(class("text-4xl font-bold text-white mb-4"), "Elements & HTML"),
             ElementsJumpNav::new(),
             div(
                 class("space-y-8"),
@@ -441,7 +410,6 @@ impl Elements {
                         bluth::attr::id("structs"),
                         showcase_card(
                             "#[derive(Element)] Structs, Roles & Defaults",
-                            "Explicit field roles (#[el], #[attr], #[data]), synthesized code-free new(...), automatic class merging, and HTML auto-escaping.",
                             card,
                             STRUCT_SOURCE,
                             card_html,
@@ -450,8 +418,7 @@ impl Elements {
                     bluth::el::section(
                         bluth::attr::id("enums"),
                         showcase_card(
-                            "Enum Components & Exhaustive Variants",
-                            "Model UI states as ordinary Rust enums — no template if/else chains or stringly-typed variant flags.",
+                            "Enum Components",
                             strip,
                             ENUM_SOURCE,
                             strip_html,
@@ -461,7 +428,6 @@ impl Elements {
                         bluth::attr::id("contracts"),
                         showcase_card(
                             "Compile-Time HTML5, SVG & Datastar Contracts",
-                            "Invalid tags, attributes, literals, void children, boolean strings, and raw Datastar attributes fail at compile time.",
                             contracts_preview,
                             SVG_SOURCE,
                             svg_html,
@@ -470,8 +436,7 @@ impl Elements {
                     bluth::el::section(
                         bluth::attr::id("routes"),
                         showcase_card(
-                            "Typed #[derive(Route)] & Endpoint",
-                            "One struct defines the Axum route pattern, HTTP method, URL formatting, query encoding, and RouteParams extraction.",
+                            "#[derive(Route)] & Endpoint",
                             route_preview,
                             ROUTE_SOURCE,
                             route_html,
@@ -480,8 +445,7 @@ impl Elements {
                     bluth::el::section(
                         bluth::attr::id("combinators"),
                         showcase_card(
-                            "Zero-Allocation Combinators & Decorators",
-                            "Compose lists, optional values, typed branches, and formatted output straight into fmt::Formatter without intermediate buffers.",
+                            "Combinators & Decorators",
                             combinators_live,
                             COMBINATORS_SOURCE,
                             combinators_html,

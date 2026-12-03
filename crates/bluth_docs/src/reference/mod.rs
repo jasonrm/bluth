@@ -78,12 +78,9 @@ pub struct ReferencePage {
     #[el]
     #[default(SiteNav::new())]
     pub nav: SiteNav,
-    #[el(h1, class = "text-4xl font-bold text-white mb-2")]
+    #[el(h1, class = "text-4xl font-bold text-white mb-4")]
     #[default("API Reference")]
     pub heading: &'static str,
-    #[el(p, class = "text-gray-400 mb-6 leading-relaxed max-w-3xl")]
-    #[default("Complete reference for Bluth's typed HTML/SVG macros, routes, Axum extractors, testing utilities, and all 21 open-source Datastar attributes, actions, expressions, and SSE streams — followed by live interactive playgrounds.")]
-    pub intro: &'static str,
     #[el]
     #[default(ReferenceJumpNav::new())]
     pub jump: ReferenceJumpNav,

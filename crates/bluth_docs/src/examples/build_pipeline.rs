@@ -205,7 +205,6 @@ impl BuildPipeline {
     pub fn page() -> ExamplePage<PipelineDemo> {
         ExamplePage::new(
             "Streaming Cargo Pipeline",
-            "Combines Progress Bar, Progressive Load, and Title Update over a single AsyncSse stream. Patches stage cards, progress bar signals, and the page <title> as each build phase completes.",
             ATTRIBUTES,
             PipelineDemo::new(Self::initial_stages()),
             SOURCE,

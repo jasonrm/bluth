@@ -294,7 +294,6 @@ impl EventLab {
     pub fn page() -> ExamplePage<EventLabPlayground> {
         ExamplePage::new(
             "Command Menu & Event Bus",
-            "Combines Event Bubbling, Custom Events, and event modifiers in one interactive lab: __outside & __window popover dismissal, __stop isolation, __once, __throttle.trailing, CustomEvent via data-ref, and datastar-fetch monitoring.",
             ATTRIBUTES,
             EventLabPlayground::new(),
             SOURCE,

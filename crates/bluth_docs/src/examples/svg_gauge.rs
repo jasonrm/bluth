@@ -237,7 +237,6 @@ impl SvgGauge {
         let initial = GaugeSignals::default();
         ExamplePage::new(
             "Cluster Telemetry & SVG Morphing",
-            "Combines SVG Morphing, View Transitions, and periodic polling. Patches an inline <svg> radial gauge and topology shape in PatchNamespace::Svg while data-on-interval streams updates when enabled.",
             ATTRIBUTES,
             TelemetryPlayground::new(TelemetryStage::new(Self::render_svg(
                 initial.gauge_load,

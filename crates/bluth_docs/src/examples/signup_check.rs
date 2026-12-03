@@ -255,7 +255,6 @@ impl SignupCheck {
     pub fn page() -> ExamplePage<SignupForm> {
         ExamplePage::new(
             "Live Handle & Password Signup",
-            "Server-side handle availability and email validation over debounced @post combined with a live client-side computed passphrase meter driven by data-style.",
             ATTRIBUTES,
             SignupForm::new(),
             SOURCE,

@@ -249,7 +249,6 @@ impl SignalAudit {
     pub fn page() -> ExamplePage<PlanAuditPlayground> {
         ExamplePage::new(
             "Plan Configurator & Signal Audit",
-            "Demonstrates filtered signal-patch auditing, reactive side effects with data-effect, terse signal inspection via data-json-signals, and non-reactive reads with @peek.",
             ATTRIBUTES,
             PlanAuditPlayground::new(),
             SOURCE,

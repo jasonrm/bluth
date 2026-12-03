@@ -103,10 +103,10 @@ struct MorphingActions {
 #[derive(Element)]
 struct PreservedDetails {
     #[el(summary, class = "cursor-pointer font-medium text-white")]
-    #[default("data-preserve-attr=\"open\" (stays open across morphs)")]
+    #[default("data-preserve-attr=\"open\"")]
     summary: &'static str,
     #[el(p, class = "mt-2 text-gray-400")]
-    #[default("Toggle this disclosure; Datastar preserves the `open` attribute on morph.")]
+    #[default("open")]
     body: &'static str,
 }
 
@@ -114,17 +114,17 @@ struct PreservedDetails {
 struct IgnoreBoxes {
     #[el(
         div,
-        class = "rounded border border-gray-700 p-2",
+        class = "rounded border border-gray-700 p-2 font-mono",
         Ignore { self_only: true, ..Ignore::new() }
     )]
-    #[default("data-ignore__self skips Datastar processing on this element only.")]
+    #[default("data-ignore__self")]
     ignore_self: &'static str,
     #[el(
         div,
-        class = "rounded border border-gray-700 p-2",
+        class = "rounded border border-gray-700 p-2 font-mono",
         ignore_morph(true)
     )]
-    #[default("data-ignore-morph preserves this subtree untouched during DOM morphing.")]
+    #[default("data-ignore-morph")]
     ignore_morph_box: &'static str,
 }
 

@@ -255,7 +255,6 @@ impl LazyTabs {
     pub fn page() -> ExamplePage<CrateInspector> {
         ExamplePage::new(
             "Crate Inspector Tabs",
-            "Combines Lazy Tabs and Lazy Load with Deferred slots. The initial tab loads on mount via data-init, switching tabs fetches only the active panel, and release notes wait for viewport intersection.",
             ATTRIBUTES,
             CrateInspector::new(),
             SOURCE,

@@ -213,7 +213,7 @@ pub struct RackInventory {
     #[attr(signals)]
     #[default(RackSignals::default())]
     pub signals: RackSignals,
-    #[el(div, class = "flex items-center justify-between gap-2 min-h-8 text-xs text-gray-400")]
+    #[el(div, class = "flex items-center justify-end gap-2 min-h-8 text-xs text-gray-400")]
     #[default(RackHeaderBar::new())]
     pub bar: RackHeaderBar,
     #[el(div, class = "min-h-60 overflow-x-auto rounded border border-gray-800 bg-gray-950/60 px-3")]
@@ -222,9 +222,6 @@ pub struct RackInventory {
 
 #[derive(Element)]
 pub struct RackHeaderBar {
-    #[el(span)]
-    #[default("Click Edit to morph one row in-place (Esc cancels), or Remove to delete via SSE.")]
-    pub hint: &'static str,
     #[el(
         button,
         type = "button",
@@ -326,7 +323,6 @@ impl InventoryTable {
     pub fn page() -> ExamplePage<RackInventory> {
         ExamplePage::new(
             "Editable Rack Inventory",
-            "Combines Edit Row and Delete Row patterns using KeyedTarget<u32, RackRow>. Editing locks sibling rows via data-attr:disabled, Escape cancels via data-on:keydown, and Remove sends RemoveElements.",
             ATTRIBUTES,
             RackInventory::new(RackTable::new(Self::default_rows())),
             SOURCE,

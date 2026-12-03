@@ -303,7 +303,6 @@ impl InlineCard {
     pub fn page() -> ExamplePage<WebhookCard> {
         ExamplePage::new(
             "Inline Webhook Editor",
-            "Toggle a webhook configuration card between read-only display and an inline edit form. State travels in typed Datastar signals and morphs back cleanly with view transitions.",
             ATTRIBUTES,
             Self::read_card(WebhookSignals::default()),
             SOURCE,

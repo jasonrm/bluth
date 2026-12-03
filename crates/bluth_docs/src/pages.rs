@@ -27,9 +27,6 @@ pub struct HomeHeader {
     #[el(h1, class = "text-4xl font-bold text-white")]
     #[default("bluth")]
     pub title: &'static str,
-    #[el(p, class = "mt-2 text-lg text-gray-400")]
-    #[default("Typed HTML for Rust — plain values, not templates")]
-    pub tagline: &'static str,
 }
 
 #[derive(Element)]
@@ -66,10 +63,6 @@ pub struct HomePage {
     pub ticker: TickerSection,
     #[el]
     pub search: SearchSection,
-    #[el(section, class = "mb-8")]
-    #[el(p, class = "text-gray-300 leading-relaxed")]
-    #[default("Bluth is typed HTML, not a template engine. Markup is ordinary Rust values implementing Html, automatically escaped, and paired with typed Datastar signals and SSE patches.")]
-    pub summary: &'static str,
     #[el]
     pub quick_start: QuickStartSection,
 }
@@ -109,7 +102,6 @@ mod tests {
             r#"data-on:submit__prevent="@post('/search')" data-signals="{&quot;searchQuery&quot;:&quot;&quot;,&quot;isLoading&quot;:false}""#
         ));
         assert!(html.contains(r#"<div id="search-results" class="mt-4 text-gray-200">"#));
-        assert!(html.contains("Bluth is typed HTML, not a template engine."));
         assert!(html.contains(r#"Target::new("ticker-text")"#));
     }
 }

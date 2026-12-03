@@ -119,12 +119,9 @@ pub struct MorphZones {
 
 #[derive(Element)]
 pub struct ClientIsland {
-    #[el(p, class = "font-medium text-cyan-300")]
-    #[default("data-ignore-morph Client Island")]
+    #[el(p, class = "font-medium text-cyan-300 font-mono")]
+    #[default("data-ignore-morph")]
     pub title: &'static str,
-    #[el(p, class = "text-gray-400")]
-    #[default("Type below, then click Morph Outer Container — this DOM subtree stays completely untouched:")]
-    pub desc: &'static str,
     #[el(
         input,
         type = "text",
@@ -138,10 +135,10 @@ pub struct ClientIsland {
 pub struct IgnoreShowcase {
     #[el(
         div,
-        class = "rounded border border-gray-700 bg-gray-900 p-2.5 text-gray-300",
+        class = "rounded border border-gray-700 bg-gray-900 p-2.5 text-gray-300 font-mono",
         ignore(true)
     )]
-    #[default("data-ignore skips Datastar on this element and all descendants (safe for untrusted markup).")]
+    #[default("data-ignore")]
     pub full_ignore: &'static str,
     #[el(
         div,
@@ -154,8 +151,8 @@ pub struct IgnoreShowcase {
 
 #[derive(Element)]
 pub struct SelfIgnoreChild {
-    #[el(p, class = "text-gray-400")]
-    #[default("data-ignore__self ignores only this wrapper while children stay reactive:")]
+    #[el(p, class = "text-gray-400 font-mono")]
+    #[default("data-ignore__self")]
     pub caption: &'static str,
     #[el(p, class = "mt-1 h-5 font-mono text-green-300 truncate", text(IslandSignals::ISLAND_TAG))]
     pub reactive_child: (),
@@ -177,7 +174,7 @@ pub struct MorphIslandsDemo {
 #[derive(Element)]
 pub struct DeferredBindInput {
     #[el(span, class = "text-gray-400")]
-    #[default("Release Tag (data-bind:island-tag__event.change — syncs on blur/Enter, sent via filterSignals)")]
+    #[default("Release Tag")]
     pub label: &'static str,
     #[el(
         input,
@@ -224,9 +221,7 @@ impl MorphIslands {
                 revision: format!("Server Morph Revision #{rev}"),
                 tag_echo: format!("Server saw tag `{tag}` (secret signal filtered out)"),
             }),
-            drawer: PreservedDrawer::new(format!(
-                "Close or open this <details> block, then morph again — server rendered revision #{rev}, but your open/closed state is preserved."
-            )),
+            drawer: PreservedDrawer::new(format!("Revision #{rev}")),
             zones: MorphZones::new(),
         }
     }
@@ -235,7 +230,6 @@ impl MorphIslands {
         let initial = IslandSignals::default();
         ExamplePage::new(
             "Morph Preservation & Islands",
-            "Shows how to integrate uncontrolled widgets, disclosures, and static islands alongside full-container SSE morphs using data-preserve-attr, data-ignore-morph, data-ignore, data-ignore__self, and Bind with __event.change.",
             ATTRIBUTES,
             MorphIslandsDemo::new(Self::render_shell(initial.island_rev, &initial.island_tag)),
             SOURCE,

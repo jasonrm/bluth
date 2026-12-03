@@ -93,10 +93,8 @@ pub struct ExamplePage<T> {
     #[el(p, class = "mb-3 text-sm")]
     #[el(a, href = ExamplesUrl, class = "text-gray-400 hover:text-white underline")]
     pub back: &'static str,
-    #[el(h1, class = "text-3xl font-bold text-white mb-2")]
+    #[el(h1, class = "text-3xl font-bold text-white mb-4")]
     pub title: &'static str,
-    #[el(p, class = "text-gray-400 mb-4 leading-relaxed")]
-    pub description: &'static str,
     #[el(div, class = "mb-6 flex flex-wrap gap-1.5")]
     pub attributes: Vec<AttributePill>,
     #[el(section, class = "mb-6 p-6 bg-gray-900 rounded-lg border border-gray-800")]
@@ -119,7 +117,6 @@ pub struct ExampleSourceSection {
 impl<T> ExamplePage<T> {
     pub fn new(
         title: &'static str,
-        description: &'static str,
         attributes: &[&'static str],
         demo: T,
         source: &'static str,
@@ -130,7 +127,6 @@ impl<T> ExamplePage<T> {
             nav: SiteNav::new(),
             back: "← All Examples",
             title,
-            description,
             attributes: attributes.iter().copied().map(AttributePill).collect(),
             demo,
             source_section: ExampleSourceSection::new(CodeBlock {
@@ -156,8 +152,6 @@ impl<T> ExamplePage<T> {
 pub struct ExampleDirectoryCard {
     #[el(div, class = "flex items-start justify-between gap-2")]
     pub header: ExampleCardHeader,
-    #[el(p, class = "text-sm text-gray-400 leading-relaxed")]
-    pub summary: &'static str,
     #[el(div, class = "flex flex-wrap gap-1.5 pt-1")]
     pub badges: Vec<AttributePill>,
 }
@@ -184,12 +178,9 @@ pub struct ExamplesIndexPage {
     #[el]
     #[default(SiteNav::new())]
     pub nav: SiteNav,
-    #[el(h1, class = "text-4xl font-bold text-white mb-2")]
+    #[el(h1, class = "text-4xl font-bold text-white mb-6")]
     #[default("Datastar Examples")]
     pub heading: &'static str,
-    #[el(p, class = "text-gray-400 mb-6 leading-relaxed max-w-3xl")]
-    #[default("Interactive hypermedia patterns inspired by data-star.dev/examples, reimagined in idiomatic Bluth with typed structs, signals, routes, and SSE streams — covering all 21 core Datastar v1.0.5 attributes.")]
-    pub intro: &'static str,
     #[el(section, class = "mb-8 p-4 bg-gray-900/70 rounded-lg border border-gray-800 space-y-2")]
     pub coverage: CoverageSummary,
     #[el(div, class = "grid sm:grid-cols-2 lg:grid-cols-3 gap-4")]
@@ -209,7 +200,6 @@ fn directory_card(
     href: String,
     title: &'static str,
     pattern: &'static str,
-    summary: &'static str,
     attributes: &[&'static str],
 ) -> ExampleDirectoryCard {
     ExampleDirectoryCard {
@@ -217,7 +207,6 @@ fn directory_card(
             link: ExampleCardLink { href, title },
             pattern,
         },
-        summary,
         badges: attributes.iter().copied().map(AttributePill).collect(),
     }
 }
@@ -231,77 +220,66 @@ impl Examples {
                 InlineCardPageUrl.path(),
                 "Inline Webhook Editor",
                 "Click to Edit",
-                "Switch a webhook config card between read and inline edit modes using @put, View Transitions, and data-ref.",
                 inline_card::ATTRIBUTES,
             ),
             directory_card(
                 BulkFlagsPageUrl.path(),
                 "Feature Flag Console",
                 "Bulk Update",
-                "Select rows with @setAll and @toggleAll, track counts via data-computed, and bulk-apply state via @patch.",
                 bulk_flags::ATTRIBUTES,
             ),
             directory_card(
                 InventoryTablePageUrl.path(),
                 "Editable Rack Inventory",
                 "Edit & Delete Row",
-                "In-place row editing and SSE row removal using KeyedTarget, RemoveElements, and Escape key cancellation.",
                 inventory_table::ATTRIBUTES,
             ),
             directory_card(
                 SignupCheckPageUrl.path(),
                 "Live Handle & Password Signup",
                 "Inline Validation",
-                "Debounced server handle/email validation with ErrorText paired with a computed passphrase strength bar.",
                 signup_check::ATTRIBUTES,
             ),
             directory_card(
                 ActivityFeedPageUrl.path(),
                 "Deployment Activity Feed",
                 "Infinite Scroll",
-                "Combine data-on-intersect auto-loading and Click-to-Load pagination with Append and Replace SSE patches.",
                 activity_feed::ATTRIBUTES,
             ),
             directory_card(
                 LazyTabsPageUrl.path(),
                 "Crate Inspector Tabs",
                 "Lazy Tabs & Load",
-                "Deferred tab panels via data-init, delayed init readiness, and a below-the-fold release notes card.",
                 lazy_tabs::ATTRIBUTES,
             ),
             directory_card(
                 BuildPipelinePageUrl.path(),
                 "Streaming Cargo Pipeline",
                 "Progress & Title",
-                "Stream progressive build stages, an animated progress bar, and live <title> updates over one AsyncSse.",
                 build_pipeline::ATTRIBUTES,
             ),
             directory_card(
                 SvgGaugePageUrl.path(),
                 "Cluster Telemetry & SVG Morphing",
                 "SVG & Animations",
-                "Morph an inline <svg> gauge and topology shape in PatchNamespace::Svg with optional data-on-interval polling.",
                 svg_gauge::ATTRIBUTES,
             ),
             directory_card(
                 SignalAuditPageUrl.path(),
                 "Plan Configurator & Signal Audit",
                 "On Signal Patch",
-                "Filtered signal-patch logging, reactive data-effect summaries, terse data-json-signals, and @peek snapshots.",
                 signal_audit::ATTRIBUTES,
             ),
             directory_card(
                 EventLabPageUrl.path(),
                 "Command Menu & Event Bus",
                 "Bubbling & Custom",
-                "Popover dismissal via __outside and __window, __stop isolation, __once, __throttle, CustomEvent, and datastar-fetch.",
                 event_lab::ATTRIBUTES,
             ),
             directory_card(
                 MorphIslandsPageUrl.path(),
                 "Morph Preservation & Islands",
                 "DOM Protection",
-                "Preserve <details> state and uncontrolled islands across full morphs with data-preserve-attr, data-ignore-morph, and data-ignore.",
                 morph_islands::ATTRIBUTES,
             ),
         ];

@@ -216,7 +216,6 @@ impl ActivityFeed {
         let (list, footer) = Self::batch(0);
         ExamplePage::new(
             "Deployment Activity Feed",
-            "Combines Infinite Scroll and Click-to-Load inside a scrollable audit stream. Appends rows with PatchMode::Append and swaps the footer sentinel using PatchMode::Replace.",
             ATTRIBUTES,
             ActivityFeedDemo::new(FeedViewport { list, footer }),
             SOURCE,

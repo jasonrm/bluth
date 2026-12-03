@@ -85,9 +85,6 @@ pub struct SearchSection {
     #[el(h2, class = "text-xl font-semibold text-white mb-3")]
     #[default("Search")]
     pub heading: &'static str,
-    #[el(p, class = "text-gray-400 mb-3")]
-    #[default("Bind a Signal, POST it, patch the results. That is the Datastar loop.")]
-    pub description: &'static str,
     #[el]
     #[default(SearchForm::new())]
     pub form: SearchForm,
