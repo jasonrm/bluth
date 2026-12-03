@@ -141,7 +141,8 @@ pub fn core_and_testing_section() -> ApiTableSection {
                 col3: "Details",
             },
             rows: vec![
-                row("Markup & macros", "#[derive(Element)], Html, Attrs, el::*, attr::*, Document", "HTML5/SVG contracts, #[default(...)], #[data], ClassTokens, Raw(...)"),
+                row("Markup & macros", "#[derive(Element)], Html, Attrs, el::*, attr::*, Document", "HTML5/SVG contracts, #[default(...)], #[data], when(...) compound classes, #[class(true = ..., false = ...)], Raw(...)"),
+                row("Variant styles", "#[derive(ClassTokens)], ClassTokens, Classes, ClassNames", "CVA-style variant enums & composable style structs, compound when(...), per-field defaults"),
                 row("Combinators", "(), !, tuples, Option<T>, Either<L, R>, each, each_iter, MapOr, fmt::from_fn, Text", "zero-allocation Html"),
                 row("Decorators", "Rendered(html), Pretty(html), AllocatedHtml::new(html, alloc)", "formatting & custom allocator"),
                 row("Routing & Axum", "#[derive(Route)], Endpoint::<R>::router, RouteParams<R>, Signal<S>, SignalMap", "path & #[query] params, JSON/query signals"),

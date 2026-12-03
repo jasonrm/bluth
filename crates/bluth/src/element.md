@@ -151,3 +151,22 @@ Duplicate item `#[el(...)]` and unions rejected:
 ```rust,compile_fail
 #[derive(bluth::Route)] #[route(BREW "/coffee")] struct Bad;
 ```
+Compound `when(...)` and boolean `#[class(...)]` contracts on `#[derive(Element)]`:
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(div, when(flag: true) => "x")] struct Bad(bool);
+```
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(div, when(missing: true) => "x")] struct Bad { #[class(true = "a")] flag: bool }
+```
+```rust,compile_fail
+#[derive(bluth::Element)] struct Bad { #[class(true = "a")] flag: bool }
+```
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(button)] struct Bad { #[attr(type)] #[class(true = "a")] kind: &'static str }
+```
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(div)] struct Bad { #[class(true = "a")] s: &'static str }
+```
+```rust,compile_fail
+#[derive(bluth::Element)] #[el(div)] struct Bad { #[el] #[class(true = "a")] flag: bool }
+```

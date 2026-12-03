@@ -351,6 +351,8 @@ define_bool_attrs!(
 
 pub struct ClassList<'a, 'b> {
     f: &'a mut fmt::Formatter<'b>,
+    leading: &'static str,
+    escape: bool,
     wrote: bool,
 }
 
@@ -358,9 +360,13 @@ impl ClassList<'_, '_> {
     pub fn push(&mut self, token: &str) -> fmt::Result {
         let token = token.trim();
         if !token.is_empty() {
-            let prefix = if self.wrote { " " } else { " class=\"" };
+            let prefix = if self.wrote { " " } else { self.leading };
             self.wrote = true;
-            write!(self.f, "{prefix}{}", EscapedAttr(token))?;
+            if self.escape {
+                write!(self.f, "{prefix}{}", EscapedAttr(token))?;
+            } else {
+                write!(self.f, "{prefix}{token}")?;
+            }
         }
         Ok(())
     }
@@ -369,7 +375,7 @@ impl ClassList<'_, '_> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be used as CSS class tokens",
     label = "`{Self}` does not implement `bluth::ClassTokens`",
-    note = "pass `&str`, `String`, `Option<T>`, slices/arrays, or tuples of class tokens"
+    note = "add `#[derive(bluth::ClassTokens)]` to your type, or pass `&str`, `String`, `Option<T>`, slices/arrays, or tuples of class tokens"
 )]
 pub trait ClassTokens {
     fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result;
@@ -384,12 +390,44 @@ pub fn classes<T: ClassTokens>(tokens: T) -> Classes<T> {
 
 impl<T: ClassTokens> Attrs for Classes<T> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut list = ClassList { f, wrote: false };
+        let mut list = ClassList {
+            f,
+            leading: " class=\"",
+            escape: true,
+            wrote: false,
+        };
         self.0.write_class_tokens(&mut list)?;
         if list.wrote {
             list.f.write_str("\"")?;
         }
         Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClassNames<T>(pub T);
+
+impl<T: ClassTokens> Display for ClassNames<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut list = ClassList {
+            f,
+            leading: "",
+            escape: false,
+            wrote: false,
+        };
+        self.0.write_class_tokens(&mut list)
+    }
+}
+
+impl<T: ClassTokens> AttrValue for ClassNames<T> {
+    fn write_attr(&self, name: &dyn Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " {name}=\"{}\"", EscapedAttr(self))
+    }
+}
+
+impl<T: ClassTokens> ClassTokens for ClassNames<T> {
+    fn write_class_tokens(&self, list: &mut ClassList<'_, '_>) -> fmt::Result {
+        self.0.write_class_tokens(list)
     }
 }
 

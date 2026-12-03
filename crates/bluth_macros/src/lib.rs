@@ -1,3 +1,4 @@
+mod class_tokens;
 mod element;
 mod route;
 
@@ -18,10 +19,19 @@ fn bluth_crate() -> proc_macro2::TokenStream {
     }
 }
 
-#[proc_macro_derive(Element, attributes(el, attr, data, default))]
+#[proc_macro_derive(Element, attributes(el, attr, class, data, default))]
 pub fn derive_element(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match element::derive_element_impl(&input, &bluth_crate()) {
+        Ok(tokens) => tokens.into(),
+        Err(err) => err.to_compile_error().into(),
+    }
+}
+
+#[proc_macro_derive(ClassTokens, attributes(class, data, default))]
+pub fn derive_class_tokens(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    match class_tokens::derive_class_tokens_impl(&input, &bluth_crate()) {
         Ok(tokens) => tokens.into(),
         Err(err) => err.to_compile_error().into(),
     }

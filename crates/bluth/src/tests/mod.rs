@@ -1,3 +1,4 @@
+mod class_tokens;
 mod datastar;
 mod element;
 mod html;

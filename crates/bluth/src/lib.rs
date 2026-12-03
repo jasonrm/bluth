@@ -1,5 +1,7 @@
 extern crate self as bluth;
 
+#[doc = include_str!("class_tokens.md")]
+pub use bluth_macros::ClassTokens;
 #[doc = include_str!("element.md")]
 pub use bluth_macros::Element;
 pub use bluth_macros::Route;
@@ -17,7 +19,7 @@ pub mod testing;
 #[cfg(feature = "axum")]
 pub mod request;
 
-pub use attr::{AttrValue, BoolAttrValue, ClassList, ClassTokens, Classes, classes};
+pub use attr::{AttrValue, BoolAttrValue, ClassList, ClassNames, ClassTokens, Classes, classes};
 pub use datastar as ds;
 pub use el::{Document, El, VoidEl};
 pub use error::Error;

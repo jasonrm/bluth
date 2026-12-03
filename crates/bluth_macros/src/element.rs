@@ -336,6 +336,11 @@ enum AttrKind {
     Signals,
 }
 
+use crate::class_tokens::{
+    WhenRule, emit_bool_class, emit_when_rule, parse_bool_class_attrs, parse_when_rule,
+    peek_when_rule,
+};
+
 #[derive(Clone)]
 enum AttrSpec {
     Named {
@@ -349,12 +354,20 @@ enum AttrSpec {
         expr: TokenStream,
         span: Span,
     },
+    ClassStmt {
+        stmt: TokenStream,
+        span: Span,
+    },
+    ClassWhen(WhenRule),
 }
 
 impl AttrSpec {
     fn span(&self) -> Span {
         match self {
-            Self::Named { span, .. } | Self::Expr { span, .. } => *span,
+            Self::Named { span, .. } | Self::Expr { span, .. } | Self::ClassStmt { span, .. } => {
+                *span
+            }
+            Self::ClassWhen(rule) => rule.span,
         }
     }
 }
@@ -470,9 +483,10 @@ pub fn derive_element_impl(input: &DeriveInput, bluth: &TokenStream) -> syn::Res
                                     "void element cannot wrap inner element",
                                 ));
                             }
+                            let when_path = matches!(v.fields, Fields::Named(_)).then_some(&path);
                             let (pat, inner_render, inner_size) =
-                                emit.fields(path, &v.fields, Some(inner), &vel.attrs, true)?;
-                            let outer_attrs = emit.attrs(outer, &attrs)?;
+                                emit.fields(path.clone(), &v.fields, Some(inner), &vel.attrs, true)?;
+                            let outer_attrs = emit.attrs(outer, &attrs, when_path)?;
                             let child = quote!(#bluth::__private::InlineHtml(|__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result { #inner_render }));
                             let overhead = outer.size_overhead();
                             (
@@ -726,8 +740,16 @@ fn parse_default_attr(attrs: &[Attribute]) -> syn::Result<Option<TokenStream>> {
         if found.is_some() {
             return Err(err(a.span(), "duplicate #[default(...)] attribute"));
         }
-        let expr: Expr = a.parse_args()?;
-        found = Some(quote!(#expr));
+        match &a.meta {
+            Meta::Path(_) => found = Some(quote!(::core::default::Default::default())),
+            Meta::List(_) => {
+                let expr: Expr = a.parse_args()?;
+                found = Some(quote!(#expr));
+            }
+            Meta::NameValue(_) => {
+                return Err(err(a.span(), "expected #[default] or #[default(expr)]"));
+            }
+        }
     }
     Ok(found)
 }
@@ -824,6 +846,7 @@ impl Emit<'_> {
                 }
             }
 
+            let bool_class = parse_bool_class_attrs(&field.attrs)?;
             let bind = format_ident!("__bluth_f{idx}");
             match &field.ident {
                 Some(fname) if data_attr.is_some() => pat_items.push(quote!(#fname)),
@@ -831,19 +854,25 @@ impl Emit<'_> {
                 None => pat_items.push(quote!(#bind)),
             }
 
+            let when_path = matches!(fields, Fields::Named(_)).then_some(&path);
+
             if let Some(a) = data_attr {
                 if is_tuple {
                     return Err(err(a.span(), "#[data] cannot be used on tuple fields"));
                 }
-                if bare_el.is_some() || !stacked_els.is_empty() || !field_attrs.is_empty() {
+                if bare_el.is_some()
+                    || !stacked_els.is_empty()
+                    || !field_attrs.is_empty()
+                    || bool_class.is_some()
+                {
                     return Err(err(
                         a.span(),
-                        "#[data] cannot be combined with #[el] or #[attr]",
+                        "#[data] cannot be combined with #[el], #[attr], or #[class]",
                     ));
                 }
             } else if bare_el.is_some()
                 || !stacked_els.is_empty()
-                || (is_tuple && field_attrs.is_empty())
+                || (is_tuple && field_attrs.is_empty() && bool_class.is_none())
             {
                 if tag.is_some_and(TagSpec::is_void) {
                     return Err(err(field.span(), "void element cannot have children"));
@@ -853,6 +882,9 @@ impl Emit<'_> {
                         field_attrs[0].span(),
                         "place wrapper attributes inside #[el(tag, ...)] instead of a separate #[attr(...)]",
                     ));
+                }
+                if let Some(bc) = bool_class {
+                    return Err(err(bc.span, "#[class(...)] cannot be combined with #[el]"));
                 }
                 if stacked_els.is_empty() {
                     self.push_bound(&field.ty, quote!(#bluth::Html));
@@ -871,7 +903,8 @@ impl Emit<'_> {
 
                     // Build from innermost outward.
                     let (innermost_tag, innermost_attrs) = stacked_els.last().unwrap();
-                    let innermost_attr_tokens = self.attrs(innermost_tag, innermost_attrs)?;
+                    let innermost_attr_tokens =
+                        self.attrs(innermost_tag, innermost_attrs, when_path)?;
                     let (mut current_render, mut current_size) = if innermost_tag.is_void() {
                         let call = self.tag(innermost_tag, innermost_attr_tokens, None);
                         let ov = innermost_tag.size_overhead();
@@ -889,7 +922,7 @@ impl Emit<'_> {
 
                     for (outer_tag, outer_attrs) in stacked_els[..stacked_els.len() - 1].iter().rev()
                     {
-                        let oa = self.attrs(outer_tag, outer_attrs)?;
+                        let oa = self.attrs(outer_tag, outer_attrs, when_path)?;
                         let wrapped = quote!(#bluth::__private::InlineHtml(|__bluth_f: &mut ::core::fmt::Formatter<'_>| -> ::core::fmt::Result { #current_render }));
                         current_render = self.tag(outer_tag, oa, Some(wrapped));
                         let ov = outer_tag.size_overhead();
@@ -911,6 +944,12 @@ impl Emit<'_> {
                 }
                 match &first.meta {
                     Meta::Path(_) => {
+                        if let Some(bc) = bool_class {
+                            return Err(err(
+                                bc.span,
+                                "#[class(true = ..., false = ...)] can only be paired with a boolean #[attr(...)] or used standalone on a bool field",
+                            ));
+                        }
                         self.push_bound(&field.ty, quote!(#bluth::Attrs));
                         attr_specs.push(AttrSpec::Expr {
                             expr: quote!(#bind),
@@ -922,6 +961,14 @@ impl Emit<'_> {
                             first.parse_args_with(|input: ParseStream<'_>| {
                                 parse_field_named_attr(input, enclosing_tag)
                             })?;
+                        if let Some(bc) = &bool_class
+                            && !matches!(kind, AttrKind::Bool(_))
+                        {
+                            return Err(err(
+                                bc.span,
+                                "#[class(true = ..., false = ...)] can only be paired with a boolean #[attr(...)] or used standalone on a bool field",
+                            ));
+                        }
                         match &kind {
                             AttrKind::Class => {
                                 self.push_bound(&field.ty, quote!(#bluth::attr::ClassTokens));
@@ -943,6 +990,13 @@ impl Emit<'_> {
                             lit_str: None,
                             span: name_span,
                         });
+                        if let Some(bc) = bool_class {
+                            let stmt = emit_bool_class(&quote!(#bind), &bc, bluth);
+                            attr_specs.push(AttrSpec::ClassStmt {
+                                stmt,
+                                span: bc.span,
+                            });
+                        }
                     }
                     Meta::NameValue(_) => {
                         return Err(err(
@@ -951,18 +1005,31 @@ impl Emit<'_> {
                         ));
                     }
                 }
+            } else if let Some(bc) = bool_class {
+                if tag.is_none() {
+                    return Err(err(
+                        bc.span,
+                        "#[class(...)] on a field requires #[el(tag, ...)]",
+                    ));
+                }
+                let stmt = emit_bool_class(&quote!(#bind), &bc, bluth);
+                attr_specs.push(AttrSpec::ClassStmt {
+                    stmt,
+                    span: bc.span,
+                });
             } else {
                 return Err(err(
                     field.span(),
-                    "field must declare a role: #[el], #[el(tag, ...)], #[attr], #[attr(name)], #[attr(signals)], or #[data]",
+                    "field must declare a role: #[el], #[el(tag, ...)], #[attr], #[attr(name)], #[attr(signals)], #[class(...)], or #[data]",
                 ));
             }
         }
 
+        let when_path = matches!(fields, Fields::Named(_)).then_some(&path);
         let pat = match fields {
             Fields::Named(_) => quote!(#path { #(#pat_items),* }),
             Fields::Unnamed(_) => quote!(#path(#(#pat_items),*)),
-            Fields::Unit => path,
+            Fields::Unit => path.clone(),
         };
         let total_children_size = if child_sizes.is_empty() {
             quote!(0usize)
@@ -976,7 +1043,7 @@ impl Emit<'_> {
                 total_children_size,
             ),
             Some(tag) => {
-                let attrs_expr = self.attrs(tag, &attr_specs)?;
+                let attrs_expr = self.attrs(tag, &attr_specs, when_path)?;
                 let ov = tag.size_overhead();
                 if tag.is_void() {
                     (self.tag(tag, attrs_expr, None), quote!(#ov))
@@ -1029,35 +1096,57 @@ impl Emit<'_> {
         quote!(#bluth::Html::write_html(&#el, __bluth_f))
     }
 
-    fn attrs(&self, tag: &TagSpec, specs: &[AttrSpec]) -> syn::Result<TokenStream> {
+    fn attrs(
+        &self,
+        tag: &TagSpec,
+        specs: &[AttrSpec],
+        self_path: Option<&TokenStream>,
+    ) -> syn::Result<TokenStream> {
         validate_attrs_for_tag(tag, specs)?;
 
         let bluth = self.bluth;
         let mut seen = HashSet::new();
         let mut classes = Vec::new();
+        let mut compound_classes = Vec::new();
         let mut first_class = None;
 
         for (idx, spec) in specs.iter().enumerate() {
-            if let AttrSpec::Named {
-                key,
-                kind,
-                expr,
-                span,
-                ..
-            } = spec
-            {
-                if matches!(kind, AttrKind::Class) {
-                    first_class.get_or_insert(idx);
-                    classes.push(quote!(
-                        let __bluth_c = #expr;
-                        #bluth::attr::ClassTokens::write_class_tokens(&__bluth_c, __bluth_list)?;
-                    ));
-                } else if !seen.insert(key.as_str()) {
-                    return Err(err(
-                        *span,
-                        format!("duplicate attribute `{key}` on element"),
-                    ));
+            match spec {
+                AttrSpec::Named {
+                    key,
+                    kind,
+                    expr,
+                    span,
+                    ..
+                } => {
+                    if matches!(kind, AttrKind::Class) {
+                        first_class.get_or_insert(idx);
+                        classes.push(quote!(
+                            let __bluth_c = #expr;
+                            #bluth::attr::ClassTokens::write_class_tokens(&__bluth_c, __bluth_list)?;
+                        ));
+                    } else if !seen.insert(key.as_str()) {
+                        return Err(err(
+                            *span,
+                            format!("duplicate attribute `{key}` on element"),
+                        ));
+                    }
                 }
+                AttrSpec::ClassStmt { stmt, .. } => {
+                    first_class.get_or_insert(idx);
+                    classes.push(stmt.clone());
+                }
+                AttrSpec::ClassWhen(rule) => {
+                    let Some(path) = self_path else {
+                        return Err(err(
+                            rule.span,
+                            "`when(...)` requires a struct or enum variant with named fields",
+                        ));
+                    };
+                    first_class.get_or_insert(idx);
+                    compound_classes.push(emit_when_rule(path, rule, bluth));
+                }
+                AttrSpec::Expr { .. } => {}
             }
         }
         if specs.is_empty() {
@@ -1072,6 +1161,7 @@ impl Emit<'_> {
                         &#bluth::attr::classes(#bluth::__private::InlineClassTokens(
                             |__bluth_list: &mut #bluth::attr::ClassList<'_, '_>| -> ::core::fmt::Result {
                                 #(#classes)*
+                                #(#compound_classes)*
                                 ::core::result::Result::Ok(())
                             }
                         )),
@@ -1084,7 +1174,9 @@ impl Emit<'_> {
                 AttrSpec::Named {
                     kind: AttrKind::Class,
                     ..
-                } => {}
+                }
+                | AttrSpec::ClassStmt { .. }
+                | AttrSpec::ClassWhen(_) => {}
                 AttrSpec::Expr { expr, .. } => {
                     stmts.push(quote!(
                         let __bluth_a = #expr;
@@ -1503,6 +1595,9 @@ fn parse_attr_items(input: ParseStream<'_>) -> syn::Result<Vec<AttrSpec>> {
 }
 
 fn parse_one_attr(input: ParseStream<'_>) -> syn::Result<AttrSpec> {
+    if peek_when_rule(input) {
+        return Ok(AttrSpec::ClassWhen(parse_when_rule(input)?));
+    }
     let fork = input.fork();
     if let Ok((key, span)) = parse_attr_name(&fork) {
         if fork.peek(Token![?]) {

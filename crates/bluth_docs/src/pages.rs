@@ -5,7 +5,7 @@ use bluth::attr::class;
 use bluth::datastar::Deferred;
 use bluth::el::{div, li, span, ul};
 use bluth::testing::Pretty;
-use bluth::{Either, Element, FromRouteParts, Html, MapOr, Raw, Route, View, each};
+use bluth::{ClassTokens, Either, Element, FromRouteParts, Html, MapOr, Raw, Route, View, each};
 
 use crate::highlight::{HtmlCode, RustCode};
 use crate::layout::{AppLayout, HtmlCodeBlock, RustCodeBlock, SiteNav};
@@ -107,6 +107,139 @@ pub enum BuildBadge {
     Warning(&'static str),
     #[el(span, class = "rounded-full bg-rose-900/70 px-2.5 py-0.5 text-xs text-rose-300")]
     Failed(&'static str),
+}"#;
+
+// ---------------------------------------------------------------------------
+// 2b. #[derive(ClassTokens)] CVA-style variants & reusable components
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
+pub enum Intent {
+    #[default]
+    #[class("bg-green-700 text-white border-transparent")]
+    Primary,
+    #[class("bg-gray-800 text-gray-200 border-gray-700")]
+    Secondary,
+    #[class("bg-rose-700 text-white border-transparent")]
+    Danger,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
+pub enum ControlSize {
+    #[class("px-2.5 py-1 text-xs")]
+    Small,
+    #[default]
+    #[class("px-4 py-1.5 text-sm")]
+    Medium,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
+#[class(
+    "inline-flex items-center justify-center rounded border font-semibold transition-colors",
+    when(intent: Intent::Primary, disabled: false) => "hover:bg-green-600",
+    when(intent: Intent::Secondary, disabled: false) => "hover:bg-gray-700",
+    when(intent: Intent::Danger, disabled: false) => "hover:bg-rose-600",
+)]
+pub struct ButtonStyle {
+    pub intent: Intent,
+    pub size: ControlSize,
+    #[class(true = "opacity-50 cursor-not-allowed")]
+    pub disabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ClassTokens)]
+#[class("inline-flex items-center rounded-full border font-medium")]
+pub struct BadgeStyle {
+    #[default(Intent::Secondary)]
+    pub intent: Intent,
+    #[default(ControlSize::Small)]
+    pub size: ControlSize,
+}
+
+#[derive(Element)]
+#[el(
+    button,
+    type = "button",
+    class = "inline-flex items-center justify-center rounded border font-semibold transition-colors",
+    when(intent: Intent::Primary, disabled: false) => "hover:bg-green-600",
+    when(intent: Intent::Secondary, disabled: false) => "hover:bg-gray-700",
+    when(intent: Intent::Danger, disabled: false) => "hover:bg-rose-600",
+)]
+pub struct UiButton<C = &'static str> {
+    #[attr(class)]
+    #[default(Intent::Primary)]
+    pub intent: Intent,
+    #[attr(class)]
+    #[default(ControlSize::Medium)]
+    pub size: ControlSize,
+    #[attr(disabled)]
+    #[class(true = "opacity-50 cursor-not-allowed")]
+    #[default(false)]
+    pub disabled: bool,
+    #[el]
+    pub label: C,
+}
+
+#[derive(Element)]
+#[el(a)]
+pub struct UiButtonLink<C = &'static str> {
+    #[attr(href)]
+    pub href: &'static str,
+    #[attr(class)]
+    #[default]
+    pub style: ButtonStyle,
+    #[el]
+    pub label: C,
+}
+
+#[derive(Element)]
+#[el(span)]
+pub struct UiBadge<C = &'static str> {
+    #[attr(class)]
+    #[default]
+    pub style: BadgeStyle,
+    #[el]
+    pub label: C,
+}
+
+#[derive(Element)]
+#[el(div, class = "space-y-3")]
+pub struct VariantsPreview {
+    #[el(div, class = "flex flex-wrap gap-2")]
+    pub badges: Vec<UiBadge>,
+    #[el(div, class = "flex flex-wrap items-center gap-2")]
+    pub actions: (UiButton, UiButton, UiButton, UiButton, UiButtonLink),
+}
+
+const VARIANTS_SOURCE: &str = r#"// 1. Define shared variant axes & reusable styles once:
+#[derive(Default, Clone, Copy, ClassTokens)]
+pub enum Intent {
+    #[default] #[class("bg-green-700 text-white border-transparent")] Primary,
+    #[class("bg-gray-800 text-gray-200 border-gray-700")] Secondary,
+    #[class("bg-rose-700 text-white border-transparent")] Danger,
+}
+
+#[derive(Default, Clone, Copy, ClassTokens)]
+#[class(
+    "inline-flex items-center rounded border font-semibold transition-colors",
+    when(intent: Intent::Primary, disabled: false) => "hover:bg-green-600",
+    when(intent: Intent::Secondary, disabled: false) => "hover:bg-gray-700",
+    when(intent: Intent::Danger, disabled: false) => "hover:bg-rose-600",
+)]
+pub struct ButtonStyle {
+    pub intent: Intent,
+    pub size: ControlSize,
+    #[class(true = "opacity-50 cursor-not-allowed")] pub disabled: bool,
+}
+
+// 2. Reuse flat on <button>, or share ButtonStyle onto <a>:
+UiButton::new("Deploy")
+UiButton { intent: Intent::Secondary, size: ControlSize::Small, ..UiButton::new("Preview") }
+UiButton { intent: Intent::Danger, ..UiButton::new("Delete") }
+UiButton { disabled: true, ..UiButton::new("Locked") }
+UiButtonLink {
+    style: ButtonStyle { intent: Intent::Secondary, ..Default::default() },
+    ..UiButtonLink::new("/examples", "Examples →")
 }"#;
 
 // ---------------------------------------------------------------------------
@@ -284,6 +417,9 @@ pub struct HomeJumpNav {
     #[el(a, href = "#enums", class = "underline hover:text-white")]
     #[default("Enums")]
     pub enums: &'static str,
+    #[el(a, href = "#variants", class = "underline hover:text-white")]
+    #[default("Variants")]
+    pub variants: &'static str,
     #[el(a, href = "#contracts", class = "underline hover:text-white")]
     #[default("Contracts & SVG")]
     pub contracts: &'static str,
@@ -333,6 +469,50 @@ impl Home {
             ],
         };
         let strip_html = Pretty(&strip).to_string();
+
+        let variants_preview = VariantsPreview {
+            badges: vec![
+                UiBadge::new("default: secondary / small"),
+                UiBadge {
+                    style: BadgeStyle {
+                        intent: Intent::Primary,
+                        ..Default::default()
+                    },
+                    ..UiBadge::new("reused: primary")
+                },
+                UiBadge {
+                    style: BadgeStyle {
+                        intent: Intent::Danger,
+                        ..Default::default()
+                    },
+                    ..UiBadge::new("reused: danger")
+                },
+            ],
+            actions: (
+                UiButton::new("Deploy"),
+                UiButton {
+                    intent: Intent::Secondary,
+                    size: ControlSize::Small,
+                    ..UiButton::new("Preview")
+                },
+                UiButton {
+                    intent: Intent::Danger,
+                    ..UiButton::new("Delete")
+                },
+                UiButton {
+                    disabled: true,
+                    ..UiButton::new("Locked")
+                },
+                UiButtonLink {
+                    style: ButtonStyle {
+                        intent: Intent::Secondary,
+                        ..Default::default()
+                    },
+                    ..UiButtonLink::new("/examples", "Examples →")
+                },
+            ),
+        };
+        let variants_html = Pretty(&variants_preview).to_string();
 
         let svg_html = Pretty(CheckmarkMark::new()).to_string();
         let contracts_preview = ContractsPreview {
@@ -440,6 +620,15 @@ impl Home {
                         ),
                     ),
                     bluth::el::section(
+                        bluth::attr::id("variants"),
+                        showcase_card(
+                            "#[derive(ClassTokens)] Variants & Reusable Components",
+                            variants_preview,
+                            VARIANTS_SOURCE,
+                            variants_html,
+                        ),
+                    ),
+                    bluth::el::section(
                         bluth::attr::id("contracts"),
                         showcase_card(
                             "Compile-Time HTML5, SVG & Datastar Contracts",
@@ -494,6 +683,10 @@ mod tests {
         assert!(html.contains("border-green-800 bg-green-950/30"));
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(html.contains("40 compile-fail doctests"));
+        assert!(html.contains(r#"id="variants""#));
+        assert!(html.contains("opacity-50 cursor-not-allowed"));
+        assert!(html.contains("hover:bg-green-600"));
+        assert!(html.contains("Examples →"));
         assert!(html.contains(r#"viewBox="0 0 144 36""#));
         assert!(html.contains("/releases/jasonrm/bluth?tab=notes%20%26%20diff"));
         assert!(html.contains("fmt::from_fn → 0.42 ms"));
