@@ -7,7 +7,8 @@ use bluth::el::{div, li, span, ul};
 use bluth::testing::Pretty;
 use bluth::{Either, Element, FromRouteParts, Html, MapOr, Raw, Route, View, each};
 
-use crate::layout::{AppLayout, CodeBlock, OwnedCodeBlock, SiteNav};
+use crate::highlight::{HtmlCode, RustCode};
+use crate::layout::{AppLayout, HtmlCodeBlock, RustCodeBlock, SiteNav};
 use crate::ticker::{FlipboardFrame, TICKER_TEXT, TickerUrl};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Route)]
@@ -240,7 +241,7 @@ pub struct RustPanel {
     #[default("Rust")]
     pub label: &'static str,
     #[el]
-    pub code: CodeBlock,
+    pub code: RustCodeBlock,
 }
 
 #[derive(Element)]
@@ -249,7 +250,7 @@ pub struct HtmlPanel {
     #[default("Rendered HTML (Pretty)")]
     pub label: &'static str,
     #[el]
-    pub code: OwnedCodeBlock,
+    pub code: HtmlCodeBlock,
 }
 
 fn showcase_card<T: Html>(
@@ -262,13 +263,13 @@ fn showcase_card<T: Html>(
         title,
         live,
         panels: ShowcasePanels {
-            rust: RustPanel::new(CodeBlock {
+            rust: RustPanel::new(RustCodeBlock {
                 class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
-                source: rust_source,
+                source: RustCode(rust_source),
             }),
-            html: HtmlPanel::new(OwnedCodeBlock {
+            html: HtmlPanel::new(HtmlCodeBlock {
                 class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
-                source: rendered_html,
+                source: HtmlCode(rendered_html),
             }),
         },
     }
@@ -304,11 +305,11 @@ pub struct ViewsSection {
     #[default("View<Layout>")]
     pub heading: &'static str,
     #[el]
-    #[default(CodeBlock {
+    #[default(RustCodeBlock {
         class: "bg-gray-950 rounded p-4 overflow-x-auto text-xs leading-relaxed",
-        source: VIEW_SOURCE,
+        source: RustCode(VIEW_SOURCE),
     })]
-    pub code: CodeBlock,
+    pub code: RustCodeBlock,
 }
 
 pub struct Home;

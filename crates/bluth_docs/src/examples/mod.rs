@@ -14,7 +14,8 @@ use axum::Router;
 use axum::response::IntoResponse;
 use bluth::{Element, Endpoint, Route, View};
 
-use crate::layout::{AppLayout, CodeBlock, SiteNav};
+use crate::highlight::RustCode;
+use crate::layout::{AppLayout, RustCodeBlock, SiteNav};
 
 use activity_feed::{ActivityBatchUrl, ActivityFeed, ActivityFeedPageUrl};
 use build_pipeline::{BuildPipeline, BuildPipelinePageUrl, BuildPipelineRunUrl};
@@ -111,7 +112,7 @@ pub struct ExampleSourceSection {
     #[default("Bluth Snippet")]
     pub heading: &'static str,
     #[el]
-    pub code: CodeBlock,
+    pub code: RustCodeBlock,
 }
 
 impl<T> ExamplePage<T> {
@@ -129,9 +130,9 @@ impl<T> ExamplePage<T> {
             title,
             attributes: attributes.iter().copied().map(AttributePill).collect(),
             demo,
-            source_section: ExampleSourceSection::new(CodeBlock {
+            source_section: ExampleSourceSection::new(RustCodeBlock {
                 class: "bg-gray-900 border border-gray-800 rounded-lg p-4 overflow-x-auto text-sm",
-                source,
+                source: RustCode(source),
             }),
             pager: ExamplePager {
                 prev: prev.map(|(href, label)| PagerLink {

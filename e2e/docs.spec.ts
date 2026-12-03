@@ -116,6 +116,28 @@ test("home page streams flipboard and renders live components, SVG, routes, and 
   expect(secondBox!.width).toBeGreaterThan(520);
   expect(Math.abs(firstBox!.y - secondBox!.y)).toBeLessThan(2);
 
+  // Verify static server-side Rust and HTML syntax highlighting spans & CSS colors
+  const rustCode = page.locator("#structs code.language-rust");
+  const htmlCode = page.locator("#structs code.language-html");
+  await expect(rustCode).toHaveCount(1);
+  await expect(htmlCode).toHaveCount(1);
+  expect(await rustCode.locator("span").count()).toBeGreaterThan(10);
+  expect(await htmlCode.locator("span").count()).toBeGreaterThan(10);
+
+  const rustKeywordColor = await rustCode
+    .locator("span.text-purple-400", { hasText: "struct" })
+    .first()
+    .evaluate((el) => getComputedStyle(el).color);
+  const rustBaseColor = await rustCode.evaluate((el) => getComputedStyle(el).color);
+  expect(rustKeywordColor).not.toBe(rustBaseColor);
+
+  const htmlTagColor = await htmlCode
+    .locator("span.text-rose-400", { hasText: "div" })
+    .first()
+    .evaluate((el) => getComputedStyle(el).color);
+  const htmlBaseColor = await htmlCode.evaluate((el) => getComputedStyle(el).color);
+  expect(htmlTagColor).not.toBe(htmlBaseColor);
+
   // Verify all top-level pages share the exact same outer container geometry
   const homeMain = await page.locator("main#app").boundingBox();
   const homeNav = await page.locator("nav").first().boundingBox();
@@ -129,6 +151,9 @@ test("home page streams flipboard and renders live components, SVG, routes, and 
     expect(mainBox!.width).toBe(homeMain!.width);
     expect(navBox!.x).toBe(homeNav!.x);
     expect(navBox!.width).toBe(homeNav!.width);
+    if (path !== "/examples") {
+      expect(await page.locator("code.language-rust span").count()).toBeGreaterThan(5);
+    }
   }
 
   guard.assertClean();

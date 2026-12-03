@@ -3,6 +3,7 @@ mod assets;
 mod contracts;
 mod error;
 mod examples;
+mod highlight;
 mod layout;
 mod pages;
 mod reference;

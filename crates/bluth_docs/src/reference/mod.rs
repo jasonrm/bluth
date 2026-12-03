@@ -8,7 +8,8 @@ use axum::Router;
 use axum::response::IntoResponse;
 use bluth::{Element, Endpoint, Route, View};
 
-use crate::layout::{AppLayout, CodeBlock, SiteNav};
+use crate::highlight::RustCode;
+use crate::layout::{AppLayout, RustCodeBlock, SiteNav};
 
 use api::ReferenceTables;
 use dom::{DomDemo, DomGroup, ValidateUrl};
@@ -28,7 +29,7 @@ pub struct ExampleCard<T> {
     #[el(div, class = "text-gray-200")]
     pub live: T,
     #[el]
-    pub source: CodeBlock,
+    pub source: RustCodeBlock,
 }
 
 impl<T> ExampleCard<T> {
@@ -36,9 +37,9 @@ impl<T> ExampleCard<T> {
         Self {
             title,
             live,
-            source: CodeBlock {
+            source: RustCodeBlock {
                 class: "bg-gray-950 rounded p-3 overflow-x-auto text-sm",
-                source,
+                source: RustCode(source),
             },
         }
     }

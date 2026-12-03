@@ -7,25 +7,26 @@ use bluth::{Element, Html, Layout};
 
 use crate::assets::Asset;
 use crate::examples::ExamplesUrl;
+use crate::highlight::{HtmlCode, RustCode};
 use crate::pages::HomeUrl;
 use crate::reference::ReferenceUrl;
 
 #[derive(Element)]
 #[el(pre)]
-pub struct CodeBlock {
+pub struct RustCodeBlock<S = &'static str> {
     #[attr(class)]
     pub class: &'static str,
-    #[el(code, class = "text-green-400")]
-    pub source: &'static str,
+    #[el(code, class = "language-rust text-gray-200")]
+    pub source: RustCode<S>,
 }
 
 #[derive(Element)]
 #[el(pre)]
-pub struct OwnedCodeBlock {
+pub struct HtmlCodeBlock<S = String> {
     #[attr(class)]
     pub class: &'static str,
-    #[el(code, class = "text-cyan-300")]
-    pub source: String,
+    #[el(code, class = "language-html text-gray-200")]
+    pub source: HtmlCode<S>,
 }
 
 #[derive(Element)]
