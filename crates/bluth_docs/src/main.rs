@@ -1,13 +1,11 @@
 mod assets;
 #[cfg(test)]
 mod contracts;
-mod elements;
 mod error;
 mod examples;
 mod layout;
 mod pages;
 mod reference;
-mod search;
 mod ticker;
 
 use axum::Router;
@@ -15,21 +13,17 @@ use axum::routing::get;
 use bluth::Endpoint;
 
 use crate::assets::Asset;
-use crate::elements::{Elements, ElementsUrl};
 use crate::error::Error;
 use crate::examples::Examples;
 use crate::pages::{Home, HomeUrl};
 use crate::reference::Reference;
-use crate::search::{Search, SearchUrl};
 use crate::ticker::{Ticker, TickerUrl};
 
 pub fn app() -> Router {
     Router::new()
         .merge(Endpoint::<HomeUrl>::router(Home::get))
-        .merge(Endpoint::<ElementsUrl>::router(Elements::get))
         .merge(Examples::router())
         .merge(Reference::router())
-        .merge(Endpoint::<SearchUrl>::router(Search::post))
         .route("/assets/{name}", get(Asset::get))
         .merge(Endpoint::<TickerUrl>::router(Ticker::stream))
 }

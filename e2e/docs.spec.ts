@@ -89,28 +89,15 @@ async function attachGuards(page: Page): Promise<PageGuard> {
   };
 }
 
-test("home page streams flipboard and filters search via Datastar", async ({ page }) => {
+test("home page streams flipboard and renders live components, SVG, routes, and Pretty HTML", async ({
+  page,
+}) => {
   const guard = await attachGuards(page);
   await page.goto("/");
 
   await expect(page.locator("#ticker-text")).toContainText("Hello World from Bluth", {
     timeout: 10_000,
   });
-
-  const input = page.getByPlaceholder("Search the API…");
-  await input.fill("Patch");
-  await expect(page.locator("#search-results")).toContainText("PatchElements");
-  await expect(page.locator("#search-results")).toContainText("PatchSignals");
-  await expect(page.locator("#search-results")).not.toContainText("OnInterval");
-
-  guard.assertClean();
-});
-
-test("elements guide renders live components, SVG, routes, and Pretty HTML without errors", async ({
-  page,
-}) => {
-  const guard = await attachGuards(page);
-  await page.goto("/elements");
   await expect(page.locator("#release-51")).toContainText("Auto-escaped: <script>alert(1)</script>");
   await expect(page.locator("#enums")).toContainText("40 compile-fail doctests");
   await expect(page.locator("#contracts svg")).toHaveCount(1);
@@ -130,18 +117,18 @@ test("elements guide renders live components, SVG, routes, and Pretty HTML witho
   expect(Math.abs(firstBox!.y - secondBox!.y)).toBeLessThan(2);
 
   // Verify all top-level pages share the exact same outer container geometry
-  const elementsMain = await page.locator("main#app").boundingBox();
-  const elementsNav = await page.locator("nav").first().boundingBox();
-  expect(elementsMain).not.toBeNull();
-  expect(elementsNav).not.toBeNull();
-  for (const path of ["/", "/examples", "/reference", "/examples/inline-card"]) {
+  const homeMain = await page.locator("main#app").boundingBox();
+  const homeNav = await page.locator("nav").first().boundingBox();
+  expect(homeMain).not.toBeNull();
+  expect(homeNav).not.toBeNull();
+  for (const path of ["/examples", "/reference", "/examples/inline-card"]) {
     await page.goto(path);
     const mainBox = await page.locator("main#app").boundingBox();
     const navBox = await page.locator("nav").first().boundingBox();
-    expect(mainBox!.x).toBe(elementsMain!.x);
-    expect(mainBox!.width).toBe(elementsMain!.width);
-    expect(navBox!.x).toBe(elementsNav!.x);
-    expect(navBox!.width).toBe(elementsNav!.width);
+    expect(mainBox!.x).toBe(homeMain!.x);
+    expect(mainBox!.width).toBe(homeMain!.width);
+    expect(navBox!.x).toBe(homeNav!.x);
+    expect(navBox!.width).toBe(homeNav!.width);
   }
 
   guard.assertClean();

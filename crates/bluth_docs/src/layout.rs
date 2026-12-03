@@ -6,7 +6,6 @@ use bluth::datastar::Target;
 use bluth::{Element, Html, Layout};
 
 use crate::assets::Asset;
-use crate::elements::ElementsUrl;
 use crate::examples::ExamplesUrl;
 use crate::pages::HomeUrl;
 use crate::reference::ReferenceUrl;
@@ -47,9 +46,6 @@ pub struct SiteNav {
     #[el]
     #[default(NavLink::new(HomeUrl, "Home"))]
     pub home: NavLink<HomeUrl>,
-    #[el]
-    #[default(NavLink::new(ElementsUrl, "Elements"))]
-    pub elements: NavLink<ElementsUrl>,
     #[el]
     #[default(NavLink::new(ExamplesUrl, "Examples"))]
     pub examples: NavLink<ExamplesUrl>,
