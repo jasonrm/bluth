@@ -1,0 +1,29 @@
+[package]
+name = "bluth_assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Content-hashed static assets, bundled Datastar JS, and encre-css build helper for Bluth"
+keywords = ["html", "web", "datastar", "assets"]
+categories = ["web-programming"]
+
+[dependencies]
+bluth = { path = "../bluth", version = "0.5.3" }
+axum = { version = "0.8", optional = true, default-features = false }
+encre-css = { version = "0.20", optional = true }
+minifier = { version = "0.3", optional = true, default-features = false }
+
+[dev-dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt"] }
+tower = { version = "0.5", features = ["util"] }
+
+[features]
+default = []
+axum = ["dep:axum", "bluth/axum"]
+build = ["dep:encre-css", "dep:minifier"]
+
+[lints]
+workspace = true

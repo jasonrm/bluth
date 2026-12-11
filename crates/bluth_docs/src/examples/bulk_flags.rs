@@ -91,10 +91,7 @@ const FLAG_SPECS: [FlagSpec; 4] = [
 #[el(tr, class = "border-t border-gray-800 transition-colors")]
 pub struct FlagRow {
     #[attr]
-    pub highlight: bluth::attr::DynAttr<
-        bluth::attr::PrefixedName,
-        bluth::signal::ExprDisplay<bluth::SignalKey<bool>>,
-    >,
+    pub highlight: bluth::datastar::ClassWhen<bluth::SignalKey<bool>>,
     #[el(td, class = "py-2.5 pr-3")]
     pub checkbox: FlagCheckbox,
     #[el(td, class = "py-2.5 pr-4 font-mono text-sm text-white")]

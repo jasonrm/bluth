@@ -286,3 +286,38 @@ async fn async_sse_watch_sse_and_broadcast_sse() -> Result<(), anyhow::Error> {
 
     Ok(())
 }
+
+#[tokio::test]
+async fn sse_body_reads_live_frames_incrementally() -> Result<(), anyhow::Error> {
+    use crate::testing::{SseBody, SseFrame};
+
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<&'static str>(4);
+    let response = AsyncSse::new(async move |sink: SseSink| {
+        while let Some(msg) = rx.recv().await {
+            sink.send(PatchElements::new(span((), msg))).await?;
+        }
+        Ok(())
+    })
+    .into_response();
+
+    let mut stream = SseBody::from_response(response)?;
+
+    tx.send("first").await?;
+    let frame1 = stream.next_frame().await?.expect("first frame");
+    match frame1 {
+        SseFrame::Elements(patch) => assert_eq!(patch.elements, "<span>first</span>"),
+        SseFrame::Signals(_) => panic!("expected elements patch"),
+    }
+
+    tx.send("second").await?;
+    drop(tx);
+
+    let frame2 = stream.next_frame().await?.expect("second frame");
+    match frame2 {
+        SseFrame::Elements(patch) => assert_eq!(patch.elements, "<span>second</span>"),
+        SseFrame::Signals(_) => panic!("expected elements patch"),
+    }
+
+    assert!(stream.next_frame().await?.is_none());
+    Ok(())
+}

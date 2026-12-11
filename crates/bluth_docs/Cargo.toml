@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 bluth = { path = "../bluth", features = ["axum"] }
+bluth_assets = { path = "../bluth_assets", features = ["axum"] }
 axum = "0.8"
 lambda_http = "0.14"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
@@ -18,9 +19,7 @@ tower = { version = "0.5", features = ["util"] }
 urlencoding = "2"
 
 [build-dependencies]
-encre-css = "0.20"
-minifier = { version = "0.3", default-features = false }
-reqwest = { version = "0.12", features = ["blocking", "rustls-tls"], default-features = false }
+bluth_assets = { path = "../bluth_assets", features = ["build"] }
 
 [lints]
 workspace = true

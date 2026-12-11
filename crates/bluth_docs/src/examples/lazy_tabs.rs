@@ -127,20 +127,11 @@ pub struct TabStatus {
 )]
 pub struct TabButton {
     #[attr]
-    pub active_bg: bluth::attr::DynAttr<
-        bluth::attr::PrefixedName,
-        bluth::signal::ExprDisplay<Equal<u8, u8>>,
-    >,
+    pub active_bg: bluth::datastar::ClassWhen<Equal<u8, u8>>,
     #[attr]
-    pub active_text: bluth::attr::DynAttr<
-        bluth::attr::PrefixedName,
-        bluth::signal::ExprDisplay<Equal<u8, u8>>,
-    >,
+    pub active_text: bluth::datastar::ClassWhen<Equal<u8, u8>>,
     #[attr]
-    pub aria_selected: bluth::attr::DynAttr<
-        bluth::attr::PrefixedName,
-        bluth::signal::ExprDisplay<bluth::RawExpr<String>>,
-    >,
+    pub aria_selected: bluth::datastar::AttrExpr<bluth::RawExpr<String>>,
     #[attr]
     pub busy: bluth::attr::Attr<&'static str>,
     #[attr]

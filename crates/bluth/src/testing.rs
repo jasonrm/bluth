@@ -334,3 +334,70 @@ impl<R: crate::route::Route, S: crate::signal::Signals> DatastarPost<R, S> {
             .map_err(|err| Error::Body(err.to_string()))
     }
 }
+
+#[cfg(feature = "axum")]
+pub struct SseBody {
+    stream: std::pin::Pin<Box<axum::body::BodyDataStream>>,
+    buffered: Vec<u8>,
+}
+
+#[cfg(feature = "axum")]
+impl SseBody {
+    pub fn new(body: axum::body::Body) -> Self {
+        Self {
+            stream: Box::pin(body.into_data_stream()),
+            buffered: Vec::new(),
+        }
+    }
+
+    pub fn from_response(response: axum::response::Response) -> Result<Self, Error> {
+        if response.status() != axum::http::StatusCode::OK {
+            return Err(Error::InvalidSse(format!(
+                "expected 200 OK SSE response, got {}",
+                response.status()
+            )));
+        }
+        let content_type = response
+            .headers()
+            .get(axum::http::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        if !content_type.contains("text/event-stream") {
+            return Err(Error::InvalidSse(format!(
+                "expected text/event-stream content-type, got `{content_type}`"
+            )));
+        }
+        Ok(Self::new(response.into_body()))
+    }
+
+    pub async fn next_frame(&mut self) -> Result<Option<SseFrame>, Error> {
+        use futures_core::Stream;
+
+        loop {
+            if let Some(end) = self.buffered.windows(2).position(|w| w == b"\n\n") {
+                let raw_bytes: Vec<u8> = self.buffered.drain(..end + 2).collect();
+                let raw = String::from_utf8(raw_bytes)
+                    .map_err(|err| Error::InvalidSse(err.to_string()))?;
+                let mut transcript: SseTranscript = raw.parse()?;
+                if let Some(frame) = transcript.frames.pop() {
+                    return Ok(Some(frame));
+                }
+                continue;
+            }
+            let chunk = std::future::poll_fn(|cx| self.stream.as_mut().poll_next(cx)).await;
+            match chunk {
+                Some(Ok(bytes)) => self.buffered.extend_from_slice(&bytes),
+                Some(Err(err)) => return Err(Error::Body(err.to_string())),
+                None => {
+                    if self.buffered.iter().all(|b| b.is_ascii_whitespace()) {
+                        return Ok(None);
+                    }
+                    let raw = String::from_utf8(std::mem::take(&mut self.buffered))
+                        .map_err(|err| Error::InvalidSse(err.to_string()))?;
+                    let mut transcript: SseTranscript = raw.parse()?;
+                    return Ok(transcript.frames.pop());
+                }
+            }
+        }
+    }
+}

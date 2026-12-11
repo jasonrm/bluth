@@ -61,6 +61,12 @@ const GLOBAL_VALUE_ATTRS: &[&str] = &[
     "popover",
     "spellcheck",
     "inputmode",
+    "draggable",
+    "autocorrect",
+    "autocapitalize",
+    "enterkeyhint",
+    "contenteditable",
+    "translate",
 ];
 
 const GLOBAL_BOOL_ATTRS: &[&str] = &["hidden", "autofocus", "inert"];
@@ -162,6 +168,12 @@ const ALL_VALUE_ATTRS: &[&str] = &[
     "srcset",
     "start",
     "wrap",
+    "draggable",
+    "autocorrect",
+    "autocapitalize",
+    "enterkeyhint",
+    "contenteditable",
+    "translate",
     // SVG
     "viewBox",
     "xmlns",
@@ -229,6 +241,7 @@ const DATASTAR_EXACT: &[(&str, &str)] = &[
     ("data-init", "init"),
     ("data-text", "text"),
     ("data-show", "show"),
+    ("data-class", "classes_when"),
     ("data-effect", "effect"),
     ("data-ignore", "ignore"),
     ("data-ignore-morph", "ignore_morph"),

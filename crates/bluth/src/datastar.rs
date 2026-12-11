@@ -19,12 +19,12 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use crate::attr::{Attr, AttrValue, BoolAttr, DynAttr, PrefixedName};
+use crate::attr::{Attr, AttrValue, BoolAttr, ClassNames, ClassTokens};
 use crate::html::{Attrs, Either, EscapedAttr, Html, Rendered};
 use crate::route::{MethodRoute, Route};
 use crate::signal::{
     Assign, ComputedKey, ExprDisplay, RawExpr, SignalExpr, SignalJson, SignalJsonRef, SignalKey,
-    SignalMap, SignalPatch, Signals, write_json_value,
+    SignalMap, SignalPatch, Signals, Toggle, write_json_value,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -452,6 +452,19 @@ pub struct ActionOptions {
 }
 
 impl ActionOptions {
+    pub const PERSISTENT: Self = Self {
+        content_type: None,
+        filter_signals: SignalFilter {
+            include: None,
+            exclude: None,
+        },
+        open_when_hidden: false,
+        request_cancellation: RequestCancellation::Disabled,
+        retry: None,
+        retry_interval: None,
+        retry_max_count: None,
+    };
+
     pub const fn is_empty(&self) -> bool {
         self.content_type.is_none()
             && self.filter_signals.is_empty()
@@ -516,6 +529,13 @@ impl<R: MethodRoute> ActionRequest<R> {
     pub const fn new(route: R, options: ActionOptions) -> Self {
         Self { route, options }
     }
+
+    pub const fn persistent(route: R) -> Self {
+        Self {
+            route,
+            options: ActionOptions::PERSISTENT,
+        }
+    }
 }
 
 impl<R: MethodRoute> Display for ActionRequest<R> {
@@ -544,6 +564,12 @@ impl<R: MethodRoute> IntoAction for R {
 }
 
 impl<T, V: crate::signal::SignalValue<T>> IntoAction for Assign<T, V> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
+impl IntoAction for Toggle {
     fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_expr(f)
     }
@@ -1096,57 +1122,148 @@ pub const fn indicator<T>(key: SignalKey<T>) -> Attr<&'static str> {
     }
 }
 
-pub const fn text<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
-    Attr {
-        name: "data-text",
-        value: ExprDisplay(expr),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextExpr<E>(pub E);
+
+impl<E: SignalExpr> Attrs for TextExpr<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " data-text=\"{}\"", EscapedAttr(ExprDisplay(&self.0)))
     }
 }
 
-pub const fn show<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
-    Attr {
-        name: "data-show",
-        value: ExprDisplay(expr),
+pub const fn text<E: SignalExpr>(expr: E) -> TextExpr<E> {
+    TextExpr(expr)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Show<E>(pub E);
+
+impl<E: SignalExpr> Attrs for Show<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " data-show=\"{}\"", EscapedAttr(ExprDisplay(&self.0)))
     }
 }
 
-pub const fn class_when<E: SignalExpr>(
-    class_name: &'static str,
+pub const fn show<E: SignalExpr>(expr: E) -> Show<E> {
+    Show(expr)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClassWhen<E> {
+    pub name: &'static str,
+    pub expr: E,
+}
+
+impl<E: SignalExpr> Attrs for ClassWhen<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            " data-class:{}=\"{}\"",
+            self.name,
+            EscapedAttr(ExprDisplay(&self.expr))
+        )
+    }
+}
+
+pub const fn class_when<E: SignalExpr>(class_name: &'static str, expr: E) -> ClassWhen<E> {
+    ClassWhen {
+        name: class_name,
+        expr,
+    }
+}
+
+struct JsSingleQuoted<T>(T);
+
+impl<T: Display> Display for JsSingleQuoted<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        struct Escaper<'a, 'b>(&'a mut fmt::Formatter<'b>);
+
+        impl Write for Escaper<'_, '_> {
+            fn write_str(&mut self, s: &str) -> fmt::Result {
+                for ch in s.chars() {
+                    match ch {
+                        '\\' => self.0.write_str("\\\\")?,
+                        '\'' => self.0.write_str("\\'")?,
+                        '\n' => self.0.write_str("\\n")?,
+                        '\r' => self.0.write_str("\\r")?,
+                        other => self.0.write_char(other)?,
+                    }
+                }
+                Ok(())
+            }
+        }
+
+        write!(Escaper(f), "{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClassesWhen<C, E> {
+    pub classes: C,
+    pub expr: E,
+}
+
+impl<C: ClassTokens, E: SignalExpr> Attrs for ClassesWhen<C, E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            " data-class=\"{{'{}': {}}}\"",
+            EscapedAttr(JsSingleQuoted(ClassNames(&self.classes))),
+            EscapedAttr(ExprDisplay(&self.expr))
+        )
+    }
+}
+
+pub const fn classes_when<C: ClassTokens, E: SignalExpr>(
+    classes: C,
     expr: E,
-) -> DynAttr<PrefixedName, ExprDisplay<E>> {
-    DynAttr {
-        name: PrefixedName {
-            prefix: "data-class:",
-            name: class_name,
-        },
-        value: ExprDisplay(expr),
+) -> ClassesWhen<C, E> {
+    ClassesWhen { classes, expr }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttrExpr<E> {
+    pub name: &'static str,
+    pub expr: E,
+}
+
+impl<E: SignalExpr> Attrs for AttrExpr<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            " data-attr:{}=\"{}\"",
+            self.name,
+            EscapedAttr(ExprDisplay(&self.expr))
+        )
     }
 }
 
-pub const fn attr<E: SignalExpr>(
-    attr_name: &'static str,
-    expr: E,
-) -> DynAttr<PrefixedName, ExprDisplay<E>> {
-    DynAttr {
-        name: PrefixedName {
-            prefix: "data-attr:",
-            name: attr_name,
-        },
-        value: ExprDisplay(expr),
+pub const fn attr<E: SignalExpr>(attr_name: &'static str, expr: E) -> AttrExpr<E> {
+    AttrExpr {
+        name: attr_name,
+        expr,
     }
 }
 
-pub const fn style<E: SignalExpr>(
-    property: &'static str,
-    expr: E,
-) -> DynAttr<PrefixedName, ExprDisplay<E>> {
-    DynAttr {
-        name: PrefixedName {
-            prefix: "data-style:",
-            name: property,
-        },
-        value: ExprDisplay(expr),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StyleExpr<E> {
+    pub property: &'static str,
+    pub expr: E,
+}
+
+impl<E: SignalExpr> Attrs for StyleExpr<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            " data-style:{}=\"{}\"",
+            self.property,
+            EscapedAttr(ExprDisplay(&self.expr))
+        )
     }
+}
+
+pub const fn style<E: SignalExpr>(property: &'static str, expr: E) -> StyleExpr<E> {
+    StyleExpr { property, expr }
 }
 
 pub const fn ref_(name: &'static str) -> Attr<&'static str> {
@@ -1212,11 +1329,17 @@ pub const fn computed<T, E: SignalExpr>(key: ComputedKey<T>, expr: E) -> Compute
     }
 }
 
-pub const fn effect<E: SignalExpr>(expr: E) -> Attr<ExprDisplay<E>> {
-    Attr {
-        name: "data-effect",
-        value: ExprDisplay(expr),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Effect<E>(pub E);
+
+impl<E: SignalExpr> Attrs for Effect<E> {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, " data-effect=\"{}\"", EscapedAttr(ExprDisplay(&self.0)))
     }
+}
+
+pub const fn effect<E: SignalExpr>(expr: E) -> Effect<E> {
+    Effect(expr)
 }
 
 pub const fn ignore(enabled: bool) -> Ignore {
@@ -1261,6 +1384,8 @@ pub struct Deferred<C, R, F = ()> {
     pub target: Target<C>,
     pub route: R,
     pub trigger: LoadTrigger,
+    pub class: &'static str,
+    pub hidden: bool,
     pub fallback: F,
 }
 
@@ -1270,6 +1395,8 @@ impl<C, R, F> Deferred<C, R, F> {
             target,
             route,
             trigger: LoadTrigger::Init,
+            class: "",
+            hidden: false,
             fallback,
         }
     }
@@ -1279,6 +1406,12 @@ impl<C, R: IntoAction, F: Html> Html for Deferred<C, R, F> {
     fn write_html(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("<div")?;
         self.target.write_attrs(f)?;
+        if !self.class.is_empty() {
+            write!(f, " class=\"{}\"", EscapedAttr(self.class))?;
+        }
+        if self.hidden {
+            f.write_str(" hidden")?;
+        }
         match self.trigger {
             LoadTrigger::Init => {
                 write!(f, " data-init=\"{}\"", EscapedAttr(ActionDisplay(&self.route)))?;
@@ -1297,7 +1430,7 @@ impl<C, R: IntoAction, F: Html> Html for Deferred<C, R, F> {
     }
 
     fn size_hint(&self) -> usize {
-        self.target.name.len() + 36 + self.fallback.size_hint()
+        self.target.name.len() + self.class.len() + 36 + self.fallback.size_hint()
     }
 }
 

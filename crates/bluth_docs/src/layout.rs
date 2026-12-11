@@ -5,7 +5,7 @@ use axum::http::request::Parts;
 use bluth::datastar::Target;
 use bluth::{Element, Html, Layout};
 
-use crate::assets::Asset;
+use crate::assets;
 use crate::examples::ExamplesUrl;
 use crate::highlight::{HtmlCode, RustCode};
 use crate::pages::HomeUrl;
@@ -84,8 +84,8 @@ pub struct AppHead {
 }
 
 pub struct AppLayout {
-    pub datastar: Asset,
-    pub styles: Asset,
+    pub datastar: bluth_assets::StaticAsset,
+    pub styles: bluth_assets::StaticAsset,
 }
 
 impl Layout for AppLayout {
@@ -108,8 +108,8 @@ where
 
     async fn from_request_parts(_parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         Ok(Self {
-            datastar: Asset::datastar(),
-            styles: Asset::styles(),
+            datastar: assets::DATASTAR,
+            styles: assets::STYLES,
         })
     }
 }

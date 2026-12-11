@@ -384,3 +384,23 @@ fn more_than_sixteen_fields_and_attrs() {
     assert!(rendered.contains(r#"data-q="1""#));
     assert!(rendered.ends_with(">00000000000000000</div>"));
 }
+
+#[test]
+fn element_supports_standard_html5_editing_and_drag_globals() {
+    #[derive(Element)]
+    #[el(input, type = "text", autocomplete = "off", autocorrect = "off", autocapitalize = "none", spellcheck = "false", enterkeyhint = "search")]
+    struct SearchInput;
+
+    #[derive(Element)]
+    #[el(button, type = "button", draggable = "true", translate = "no")]
+    struct DragPill(&'static str);
+
+    assert_eq!(
+        SearchInput.to_string(),
+        r#"<input type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">"#
+    );
+    assert_eq!(
+        DragPill("neon").to_string(),
+        r#"<button type="button" draggable="true" translate="no">neon</button>"#
+    );
+}

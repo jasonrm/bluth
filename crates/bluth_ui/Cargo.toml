@@ -1,0 +1,16 @@
+[package]
+name = "bluth_ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Optional typed UI controls and Datastar shell components for Bluth"
+keywords = ["html", "web", "datastar", "ui"]
+categories = ["web-programming"]
+
+[dependencies]
+bluth = { path = "../bluth", version = "0.5.3" }
+
+[lints]
+workspace = true

@@ -289,6 +289,12 @@ define_value_attrs!(
     srcset => "srcset",
     start => "start",
     wrap => "wrap",
+    draggable => "draggable",
+    autocorrect => "autocorrect",
+    autocapitalize => "autocapitalize",
+    enterkeyhint => "enterkeyhint",
+    contenteditable => "contenteditable",
+    translate => "translate",
     // SVG attributes
     view_box => "viewBox",
     xmlns => "xmlns",

@@ -292,6 +292,24 @@ impl SignalPatch for SignalEntry {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DynamicSignal<K, V> {
+    pub name: K,
+    pub value: V,
+}
+
+impl<K, V> DynamicSignal<K, V> {
+    pub const fn new(name: K, value: V) -> Self {
+        Self { name, value }
+    }
+}
+
+impl<K: AsRef<str>, V: serde::Serialize> SignalPatch for DynamicSignal<K, V> {
+    fn write_signal_patch(&self, list: &mut SignalPatchList<'_, '_>) -> fmt::Result {
+        list.entry(self.name.as_ref(), &self.value)
+    }
+}
+
 impl SignalPatch for SignalMap {
     fn write_signal_patch(&self, list: &mut SignalPatchList<'_, '_>) -> fmt::Result {
         for (name, value) in &self.values {
@@ -624,6 +642,21 @@ impl<T, V: SignalValue<T>> Display for Assign<T, V> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Toggle(pub SignalKey<bool>);
+
+impl SignalExpr for Toggle {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "${0} = !${0}", self.0.name)
+    }
+}
+
+impl Display for Toggle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_expr(f)
+    }
+}
+
 impl StdNot for SignalKey<bool> {
     type Output = Not<Self>;
 
@@ -733,7 +766,18 @@ impl SignalMap {
     where
         T: for<'de> serde::Deserialize<'de>,
     {
-        match self.values.get(key.name) {
+        self.optional(key.name)
+    }
+
+    pub fn str(&self, name: &str) -> Option<&str> {
+        self.values.get(name).and_then(|value| value.as_str())
+    }
+
+    pub fn optional<T>(&self, name: &str) -> Result<Option<T>, Error>
+    where
+        T: for<'de> serde::Deserialize<'de>,
+    {
+        match self.values.get(name) {
             None | Some(serde_json::Value::Null) => Ok(None),
             Some(value) => Self::deserialize(value).map(Some),
         }

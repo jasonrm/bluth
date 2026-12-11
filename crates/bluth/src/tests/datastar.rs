@@ -416,3 +416,77 @@ fn datastar_v1_0_5_attributes_actions_modifiers_and_view_transition_selector() {
     assert!(parsed.view_transition);
     assert_eq!(parsed.view_transition_selector.as_deref(), Some("#shell"));
 }
+
+#[test]
+fn named_expr_attrs_toggle_classes_when_dynamic_signal_and_deferred() {
+    use crate::datastar::{
+        AttrExpr, ClassWhen, ClassesWhen, Show, StyleExpr, TextExpr, classes_when, effect,
+    };
+    use crate::{DynamicSignal, Toggle};
+
+    #[derive(Signals)]
+    struct PanelSignals {
+        open: bool,
+        label: String,
+    }
+
+    const PANEL: Target = Target::new("panel");
+
+    let toggle = Toggle(PanelSignals::OPEN);
+    assert_eq!(toggle.to_string(), "$open = !$open");
+
+    let show_attr: Show<_> = show(PanelSignals::OPEN);
+    let text_attr: TextExpr<_> = text(PanelSignals::LABEL);
+    let class_attr: ClassWhen<_> = class_when("active", PanelSignals::OPEN);
+    let classes_attr: ClassesWhen<_, _> =
+        classes_when("bg-zinc-800 text-zinc-50 border-zinc-500", PanelSignals::OPEN);
+    let dyn_attr: AttrExpr<_> = ds_attr("aria-expanded", PanelSignals::OPEN);
+    let style_attr: StyleExpr<_> = ds_style("opacity", RawExpr("$open ? 1 : 0"));
+    let eff = effect(RawExpr("console.log($open)"));
+
+    let rendered = div(
+        (
+            show_attr,
+            text_attr,
+            class_attr,
+            classes_attr,
+            dyn_attr,
+            style_attr,
+            eff,
+            On::new(Event::Click, toggle),
+            Init::new(ActionRequest::persistent(InitRoute)),
+        ),
+        (),
+    )
+    .to_string();
+
+    assert!(rendered.contains(r#"data-show="$open""#));
+    assert!(rendered.contains(r#"data-text="$label""#));
+    assert!(rendered.contains(r#"data-class:active="$open""#));
+    assert!(rendered.contains(r#"data-class="{'bg-zinc-800 text-zinc-50 border-zinc-500': $open}""#));
+    assert!(rendered.contains(r#"data-attr:aria-expanded="$open""#));
+    assert!(rendered.contains(r#"data-style:opacity="$open ? 1 : 0""#));
+    assert!(rendered.contains(r#"data-effect="console.log($open)""#));
+    assert!(rendered.contains(r#"data-on:click="$open = !$open""#));
+    assert!(rendered.contains(r#"data-init="@get('/init', {requestCancellation: 'disabled'})""#));
+
+    let dynamic = PatchSignals::new((
+        DynamicSignal::new("prompt", "cyberpunk skyline"),
+        DynamicSignal::new(String::from("count"), 3),
+    ));
+    let transcript: SseTranscript = dynamic.to_string().parse().expect("parse dynamic");
+    let map = &transcript.signal_patches()[0].signals;
+    assert_eq!(map.str("prompt"), Some("cyberpunk skyline"));
+    assert_eq!(map.optional::<i32>("count").expect("count"), Some(3));
+    assert_eq!(map.optional::<i32>("missing").expect("missing"), None);
+
+    let slot = Deferred {
+        class: "flex flex-col gap-2",
+        hidden: true,
+        ..Deferred::new(PANEL, ActionRequest::persistent(InitRoute), "Loading")
+    };
+    assert_eq!(
+        slot.to_string(),
+        r#"<div id="panel" class="flex flex-col gap-2" hidden data-init="@get('/init', {requestCancellation: 'disabled'})">Loading</div>"#
+    );
+}

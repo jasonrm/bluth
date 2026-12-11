@@ -10,10 +10,8 @@ mod reference;
 mod ticker;
 
 use axum::Router;
-use axum::routing::get;
 use bluth::Endpoint;
 
-use crate::assets::Asset;
 use crate::error::Error;
 use crate::examples::Examples;
 use crate::pages::{Home, HomeUrl};
@@ -25,7 +23,7 @@ pub fn app() -> Router {
         .merge(Endpoint::<HomeUrl>::router(Home::get))
         .merge(Examples::router())
         .merge(Reference::router())
-        .route("/assets/{name}", get(Asset::get))
+        .merge(assets::CATALOG.router())
         .merge(Endpoint::<TickerUrl>::router(Ticker::stream))
 }
 

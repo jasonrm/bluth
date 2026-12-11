@@ -787,7 +787,7 @@ fn html_entity_len(rest: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assets::Asset;
+    use crate::assets;
 
     fn strip_tags_and_unescape(html: &str) -> String {
         let mut out = String::new();
@@ -896,7 +896,7 @@ const PATTERN: &str = "/releases/{org}";"##;
 
     #[test]
     fn generated_stylesheet_includes_every_highlight_token_class() {
-        let css = std::str::from_utf8(Asset::styles().bytes).expect("utf8 css");
+        let css = std::str::from_utf8(assets::STYLES.bytes).expect("utf8 css");
         let kinds = [
             TokenKind::Comment,
             TokenKind::Keyword,
