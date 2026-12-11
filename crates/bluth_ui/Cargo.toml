@@ -10,7 +10,7 @@ keywords = ["html", "web", "datastar", "ui"]
 categories = ["web-programming"]
 
 [dependencies]
-bluth = { path = "../bluth", version = "0.5.3" }
+bluth = { path = "../bluth", version = "0.6.0" }
 
 [lints]
 workspace = true

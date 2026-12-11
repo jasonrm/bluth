@@ -85,3 +85,13 @@ jobs:
         run: cargo publish -p bluth
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: Publish bluth_assets
+        run: cargo publish -p bluth_assets
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: Publish bluth_ui
+        run: cargo publish -p bluth_ui
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
