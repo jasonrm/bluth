@@ -1363,6 +1363,13 @@ pub const fn preserve_attr<V: AttrValue>(value: V) -> Attr<V> {
     }
 }
 
+pub const fn nonce<V: AttrValue>(value: V) -> Attr<V> {
+    Attr {
+        name: "data-nonce",
+        value,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ErrorText(pub SignalKey<String>);
 
@@ -1684,6 +1691,37 @@ impl<P: SignalPatch> IntoResponse for PatchSignals<P> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SseComment<T = &'static str>(pub T);
+
+impl<T: Display> SseEvent for SseComment<T> {
+    fn write_event(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = self.0.to_string();
+        if text.is_empty() {
+            writeln!(f, ":")?;
+        } else {
+            for line in text.split('\n') {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                writeln!(f, ": {line}")?;
+            }
+        }
+        writeln!(f)
+    }
+}
+
+impl<T: Display> Display for SseComment<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write_event(f)
+    }
+}
+
+#[cfg(feature = "axum")]
+impl<T: Display> IntoResponse for SseComment<T> {
+    fn into_response(self) -> Response {
+        SseEvents(self).into_response()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Redirect<R>(pub R);
 
 impl<R: Route> SseEvent for Redirect<R> {
@@ -1932,12 +1970,17 @@ impl Stream for ChannelFrames {
 pub struct AsyncSse<F> {
     pub task: F,
     pub buffer: usize,
+    pub keepalive: Option<Duration>,
 }
 
 #[cfg(feature = "axum")]
 impl<F> AsyncSse<F> {
     pub const fn new(task: F) -> Self {
-        Self { task, buffer: 16 }
+        Self {
+            task,
+            buffer: 16,
+            keepalive: None,
+        }
     }
 }
 
@@ -1950,8 +1993,37 @@ where
     fn into_response(self) -> Response {
         let (tx, rx) = tokio::sync::mpsc::channel(self.buffer.max(1));
         let task = self.task;
+        let keepalive = self.keepalive;
         let handle = tokio::spawn(async move {
-            let _ = task(SseSink { tx }).await;
+            let sink = SseSink { tx: tx.clone() };
+            match keepalive {
+                Some(interval) if !interval.is_zero() => {
+                    let mut work = Box::pin(task(sink));
+                    let mut sleep = Box::pin(tokio::time::sleep(interval));
+                    loop {
+                        let tick_fired = std::future::poll_fn(|cx| {
+                            if work.as_mut().poll(cx).is_ready() {
+                                return Poll::Ready(false);
+                            }
+                            if sleep.as_mut().poll(cx).is_ready() {
+                                return Poll::Ready(true);
+                            }
+                            Poll::Pending
+                        })
+                        .await;
+                        if !tick_fired {
+                            break;
+                        }
+                        if tx.send(Bytes::from_static(b": keepalive\n\n")).await.is_err() {
+                            break;
+                        }
+                        sleep.as_mut().reset(tokio::time::Instant::now() + interval);
+                    }
+                }
+                _ => {
+                    let _ = task(sink).await;
+                }
+            }
         });
         let frames = ChannelFrames {
             rx,
@@ -1966,6 +2038,7 @@ pub struct WatchSse<T, F> {
     pub receiver: tokio::sync::watch::Receiver<T>,
     pub render: F,
     pub buffer: usize,
+    pub keepalive: Option<Duration>,
 }
 
 #[cfg(feature = "axum")]
@@ -1978,6 +2051,7 @@ impl<T, F> WatchSse<T, F> {
             receiver,
             render,
             buffer: 16,
+            keepalive: None,
         }
     }
 }
@@ -1994,6 +2068,7 @@ where
         let render = self.render;
         AsyncSse {
             buffer: self.buffer,
+            keepalive: self.keepalive,
             task: async move |sink: SseSink| {
                 loop {
                     let frame = {
@@ -2017,6 +2092,7 @@ pub struct BroadcastSse<T, F> {
     pub receiver: tokio::sync::broadcast::Receiver<T>,
     pub render: F,
     pub buffer: usize,
+    pub keepalive: Option<Duration>,
 }
 
 #[cfg(feature = "axum")]
@@ -2032,6 +2108,7 @@ impl<T, F> BroadcastSse<T, F> {
             receiver,
             render,
             buffer: 16,
+            keepalive: None,
         }
     }
 }
@@ -2048,6 +2125,7 @@ where
         let render = self.render;
         AsyncSse {
             buffer: self.buffer,
+            keepalive: self.keepalive,
             task: async move |sink: SseSink| {
                 loop {
                     match rx.recv().await {

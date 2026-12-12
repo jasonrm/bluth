@@ -67,6 +67,7 @@ const GLOBAL_VALUE_ATTRS: &[&str] = &[
     "enterkeyhint",
     "contenteditable",
     "translate",
+    "nonce",
 ];
 
 const GLOBAL_BOOL_ATTRS: &[&str] = &["hidden", "autofocus", "inert"];
@@ -174,6 +175,7 @@ const ALL_VALUE_ATTRS: &[&str] = &[
     "enterkeyhint",
     "contenteditable",
     "translate",
+    "nonce",
     // SVG
     "viewBox",
     "xmlns",
@@ -250,6 +252,7 @@ const DATASTAR_EXACT: &[(&str, &str)] = &[
     ("data-json-signals", "JsonSignals"),
     ("data-on-signal-patch", "OnSignalPatch"),
     ("data-on-signal-patch-filter", "OnSignalPatchFilter"),
+    ("data-nonce", "nonce"),
 ];
 
 const DATASTAR_PREFIX: &[(&str, &str)] = &[

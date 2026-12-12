@@ -2,10 +2,15 @@ pub mod alert;
 pub mod badge;
 pub mod button;
 pub mod card;
+pub mod command;
+pub mod disclosure;
 pub mod form;
 pub mod modal;
 pub mod nav;
+pub mod popover;
+pub mod sheet;
 pub mod table;
+pub mod toast;
 
 pub const STYLESHEET: &str = include_str!("../assets/bluth-ui.css");
 
@@ -16,6 +21,11 @@ pub use button::{
     SubmitButton, Switch, TextLink, TextLinkSize, TextLinkStyle,
 };
 pub use card::{Card, CardContent, CardDescription, CardFooter, CardHeader, CardStyle, CardTitle};
+pub use command::{
+    CommandDialog, CommandEmpty, CommandGroup, CommandHost, CommandInput, CommandItem,
+    CommandItemStyle, CommandList,
+};
+pub use disclosure::{Collapsible, Skeleton, SkeletonShape, SkeletonStyle};
 pub use form::{
     AssignInputValue, CheckboxField, ClampExpr, ClampedSliderInput, ControlSize, ControlStyle,
     Field, FieldHint, InputStyle, NumberInput, Select, SelectOption, SelectStyle, SliderInput,
@@ -26,7 +36,16 @@ pub use nav::{
     CursorPager, EmptyState, LoadingState, PageHeader, PageHeading, PagerLinks, Separator,
     SidebarGroup, SidebarLink, SidebarLinkStyle, StatCard, TabBar, TabLink, TabLinkStyle,
 };
+pub use popover::{
+    DropdownMenu, EscapeClose, MenuItem, MenuItemStyle, MenuItemVariant, MenuLabel, MenuSeparator,
+    Popover, PopoverAlign, PopoverDismissAttrs, PopoverPanelStyle,
+};
+pub use sheet::{
+    SheetBackdropStyle, SheetBody, SheetDialog, SheetFooter, SheetHeader, SheetHost, SheetSide,
+    SheetSize, SheetStyle,
+};
 pub use table::{DataTable, TableInner, Td, Th};
+pub use toast::{Toast, ToastContent, ToastSlot, ToastStyle};
 
 #[cfg(test)]
 mod tests {
@@ -186,5 +205,100 @@ mod tests {
 
         let modal_close = ModalHost::close(MODAL).to_string();
         assert!(modal_close.contains(r#"<div id="app-modal" class="bui-modal-host"></div>"#));
+    }
+
+    #[test]
+    fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
+        const SHEET: Target = Target::new("task-sheet");
+        const COMMAND: Target = Target::new("cmd-host");
+        const TOAST: Target = Target::new("app-toast");
+
+        let sheet_open = SheetHost {
+            target: SHEET,
+            sheet: Some(SheetDialog::dismissible(
+                SheetSide::Right,
+                CloseModalUrl,
+                (
+                    SheetHeader::new(CardTitle("Task #42"), Button::new("Close")),
+                    SheetBody::new("Details"),
+                    SheetFooter::new("Actions"),
+                ),
+            )),
+        }
+        .to_string();
+        assert!(sheet_open.contains(r#"id="task-sheet""#));
+        assert!(sheet_open.contains("bui-sheet-backdrop-right"));
+        assert!(sheet_open.contains("bui-sheet bui-sheet-right bui-sheet-md"));
+        assert!(sheet_open.contains(r#"data-on:click="if (evt.target === el) @post('/ui/close')""#));
+        assert!(SheetHost::close(SHEET)
+            .to_string()
+            .contains(r#"<div id="task-sheet" class="bui-sheet-host"></div>"#));
+
+        let popover = Popover::signal(
+            FormSignals::ENABLED,
+            Button::new("Menu"),
+            DropdownMenu::new((
+                MenuLabel("Actions"),
+                MenuItem::action(On::new(Event::Click, CloseModalUrl), "Rename"),
+                MenuSeparator,
+                MenuItem {
+                    style: MenuItemStyle {
+                        variant: MenuItemVariant::Destructive,
+                        disabled: false,
+                    },
+                    ..MenuItem::new("Delete")
+                },
+            )),
+        )
+        .to_string();
+        assert!(popover.contains(r#"data-on:click__outside="$enabled = false""#));
+        assert!(popover.contains(r#"data-on:keydown__window="if (evt.key === 'Escape') $enabled = false""#));
+        assert!(popover.contains(r#"data-show="$enabled""#));
+        assert!(popover.contains(r#"role="menu""#));
+        assert!(popover.contains(r#"bui-menu-item-destructive"#));
+
+        let command = CommandHost {
+            target: COMMAND,
+            dialog: Some(CommandDialog::dismissible(
+                CloseModalUrl,
+                (
+                    CommandInput::bound(bind(FormSignals::QUERY), "Search tasks..."),
+                    CommandList::new(CommandGroup {
+                        heading: "Tasks",
+                        items: (
+                            CommandItem {
+                                style: CommandItemStyle { selected: true },
+                                ..CommandItem::action(On::new(Event::Click, CloseModalUrl), "Fix CSP")
+                            },
+                            CommandEmpty("No results"),
+                        ),
+                    }),
+                ),
+            )),
+        }
+        .to_string();
+        assert!(command.contains(r#"id="cmd-host""#));
+        assert!(command.contains(r#"class="bui-command-input""#));
+        assert!(command.contains(r#"data-bind="query""#));
+        assert!(command.contains(r#"bui-command-item-selected"#));
+        assert!(CommandHost::close(COMMAND)
+            .to_string()
+            .contains(r#"<div id="cmd-host" class="bui-command-host"></div>"#));
+
+        let disclosure = Collapsible::new("Telemetry", Skeleton::default()).to_string();
+        assert!(disclosure.contains(r#"data-preserve-attr="open""#));
+        assert!(disclosure.contains(r#"class="bui-collapsible""#));
+        assert!(disclosure.contains(r#"class="bui-skeleton bui-skeleton-line""#));
+
+        let toast_sse = ToastSlot::patch(TOAST, AlertVariant::Success, Some("Saved"), "Policy updated.")
+            .to_string();
+        let transcript: SseTranscript = toast_sse.parse().expect("parse toast");
+        let html = &transcript.patches()[0].elements;
+        assert!(html.contains(r#"id="app-toast""#));
+        assert!(html.contains(r#"class="bui-toast bui-toast-success""#));
+        assert!(html.contains("Policy updated."));
+        assert!(ToastSlot::clear(TOAST)
+            .to_string()
+            .contains(r#"<div id="app-toast" class="bui-toast-slot"></div>"#));
     }
 }

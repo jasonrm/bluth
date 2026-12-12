@@ -321,3 +321,23 @@ async fn sse_body_reads_live_frames_incrementally() -> Result<(), anyhow::Error>
     assert!(stream.next_frame().await?.is_none());
     Ok(())
 }
+
+#[tokio::test]
+async fn async_sse_keepalive_emits_comment_frames() -> Result<(), anyhow::Error> {
+    use std::time::Duration;
+
+    let response = AsyncSse {
+        keepalive: Some(Duration::from_millis(15)),
+        ..AsyncSse::new(async |sink: SseSink| {
+            tokio::time::sleep(Duration::from_millis(45)).await;
+            sink.send(PatchElements::new(span((), "done"))).await?;
+            Ok(())
+        })
+    }
+    .into_response();
+
+    let raw = String::from_utf8(axum::body::to_bytes(response.into_body(), usize::MAX).await?.to_vec())?;
+    assert!(raw.contains(": keepalive\n\n"));
+    assert!(raw.contains("<span>done</span>"));
+    Ok(())
+}

@@ -295,6 +295,7 @@ define_value_attrs!(
     enterkeyhint => "enterkeyhint",
     contenteditable => "contenteditable",
     translate => "translate",
+    nonce => "nonce",
     // SVG attributes
     view_box => "viewBox",
     xmlns => "xmlns",

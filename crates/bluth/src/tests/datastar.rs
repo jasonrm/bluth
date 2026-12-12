@@ -490,3 +490,33 @@ fn named_expr_attrs_toggle_classes_when_dynamic_signal_and_deferred() {
         r#"<div id="panel" class="flex flex-col gap-2" hidden data-init="@get('/init', {requestCancellation: 'disabled'})">Loading</div>"#
     );
 }
+
+#[test]
+fn datastar_nonce_and_sse_comment_render_cleanly() {
+    use crate::Element;
+    use crate::datastar::{SseComment, nonce};
+
+    #[derive(Element)]
+    #[el(html, doctype, lang = "en", nonce(csp_nonce))]
+    struct NoncedDoc {
+        #[data]
+        csp_nonce: &'static str,
+        #[el(head)]
+        #[el(script, nonce = csp_nonce)]
+        inline_script: &'static str,
+    }
+
+    let html = NoncedDoc {
+        csp_nonce: "r4nd0m",
+        inline_script: "",
+    }
+    .to_string();
+    assert_eq!(
+        html,
+        r#"<!doctype html><html lang="en" data-nonce="r4nd0m"><head><script nonce="r4nd0m"></script></head></html>"#
+    );
+
+    assert_eq!(div(nonce(Option::<&str>::None), ()).to_string(), "<div></div>");
+    assert_eq!(SseComment("keepalive").to_string(), ": keepalive\n\n");
+    assert_eq!(SseComment("line1\nline2").to_string(), ": line1\n: line2\n\n");
+}
