@@ -230,23 +230,22 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
     assert!(popover.contains(r#"role="group""#));
     assert!(popover.contains(r#"bui-focus-visible-bg-danger"#));
 
-    let command = CommandPanel((
-        CommandInput::new(FormSignals::QUERY),
-        CommandList::new(CommandGroup {
+    let command = CommandPanel::new(
+        FormSignals::QUERY,
+        CommandGroup {
             heading: "Tasks",
-            items: (
-                CommandItem {
-                    selected: true,
-                    ..CommandItem::action(CloseModalUrl, "Fix CSP")
-                },
-                CommandEmpty("No results"),
-            ),
-        }),
-    ))
+            items: CommandItem {
+                disabled: true,
+                ..CommandItem::action(CloseModalUrl, "Fix CSP")
+            },
+        },
+    )
     .to_string();
     assert!(command.contains(r#"class="w-full h-11"#));
     assert!(command.contains(r#"data-bind="query""#));
-    assert!(command.contains(r#"[outline:none] bg-bui-secondary"#));
+    assert!(command.contains(" disabled"));
+    assert!(command.contains("data-on:keydown"));
+    assert!(command.contains("data-effect"));
 
     let disclosure = Collapsible::new("Telemetry", Skeleton::default()).to_string();
     assert!(disclosure.contains(r#"data-preserve-attr="open""#));
@@ -308,6 +307,43 @@ fn validation_owns_the_binding_error_relationship_and_timing() {
             .to_string()
             .contains(r#"<option value="1">Account</option>"#)
     );
+}
+
+#[test]
+fn a_confirmation_submits_only_through_its_form() {
+    let prompt = Confirmation::new("Proceed?", CloseModalUrl, "Confirm");
+    let form = Form {
+        pending: Some(FormSignals::ENABLED),
+        ..Form::new(CloseModalUrl, prompt)
+    }
+    .to_string();
+    assert!(form.contains("data-on:submit__prevent"));
+    assert!(form.contains(r#"data-indicator="enabled""#));
+    assert!(form.contains(r#"type="button" autofocus"#));
+    assert_eq!(form.matches(r#"type="submit""#).count(), 1);
+    assert_eq!(form.matches("data-on:click").count(), 1);
+}
+
+#[test]
+fn targeted_tables_keep_their_header_and_search_is_independent() {
+    let search = SearchField {
+        debounce: std::time::Duration::from_millis(450),
+        ..SearchField::new("Find tasks", FormSignals::QUERY, CloseModalUrl)
+    }
+    .to_string();
+    assert!(search.contains("data-on:input__debounce.450ms"));
+    assert!(search.contains(r#"data-bind="query""#));
+    let table = DataTable {
+        target: Some(Target::new("tasks")),
+        label: Some("Tasks"),
+        ..DataTable::new(Th("Title"), Row(Td::new("Report")))
+    };
+    let patch = bluth::datastar::PatchElements::new(table).to_string();
+    assert!(patch.contains(r#"<div id="tasks""#));
+    assert!(patch.contains(r#"aria-label="Tasks""#));
+    assert!(patch.contains("<thead"));
+    assert!(patch.contains(">Report</td>"));
+    assert!(!patch.contains("<input"));
 }
 
 #[test]

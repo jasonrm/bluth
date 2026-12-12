@@ -68,10 +68,10 @@ pub use command::{
 };
 pub use disclosure::{Collapsible, Skeleton, SkeletonShape};
 pub use form::{
-    CheckboxField, ControlSize, ControlStyle, Field, FieldHint, InputKind, NumberInput, Select,
-    SelectOption, SliderInput, SubPanel, TextInput, Textarea, ValidatedField,
+    CheckboxField, ControlSize, ControlStyle, Field, FieldHint, Form, InputKind, NumberInput,
+    SearchField, Select, SelectOption, SliderInput, SubPanel, TextInput, Textarea, ValidatedField,
 };
-pub use modal::{Dialog, Modal, ModalBody, ModalFooter, ModalHeader};
+pub use modal::{Confirmation, Dialog, Modal, ModalBody, ModalFooter, ModalHeader};
 pub use nav::{
     CursorPager, EmptyState, LoadingState, PageHeader, PageHeading, PagerLinks, Separator,
     SidebarGroup, SidebarLink, StatCard, TabBar, TabLink,

@@ -1,4 +1,5 @@
 pub const RULES: &str = r#"
+.bui-form[aria-busy="true"] button[type="submit"] { opacity: 0.6; cursor: progress; }
 .bui-select {
   appearance: none;
   -webkit-appearance: none;

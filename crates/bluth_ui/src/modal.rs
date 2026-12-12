@@ -1,7 +1,28 @@
-use crate::BorrowedAction;
+use crate::{BorrowedAction, ButtonSize, ButtonVariant};
 use bluth::datastar::{Event, IntoAction, On, PatchElements, Target, init, preserve_attr};
 use bluth::{Element, Html, RawExpr};
 use std::fmt;
+
+/// The contents of a confirmation form. The safe action gets initial focus;
+/// only the submit button triggers the enclosing form's action.
+#[derive(Element)]
+#[el(div, class = "flex flex-col gap-4 p-5")]
+pub struct Confirmation<C: Html, D: IntoAction> {
+    #[el]
+    pub message: C,
+    #[data]
+    pub dismiss: D,
+    #[data]
+    #[default(ButtonVariant::Primary)]
+    pub variant: ButtonVariant,
+    #[el(button, type = "button", autofocus = true,
+        class = ButtonVariant::BASE, class = ButtonVariant::Outline, class = ButtonSize::Md,
+        On::new(Event::Click, BorrowedAction(dismiss)))]
+    #[default("Cancel")]
+    pub cancel: &'static str,
+    #[el(button, type = "submit", class = ButtonVariant::BASE, class = variant, class = ButtonSize::Md)]
+    pub confirm: &'static str,
+}
 
 struct BackdropDismiss<A>(A);
 

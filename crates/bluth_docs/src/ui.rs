@@ -1,4 +1,6 @@
 //! An application composition: the domain owns the routes and the validation rule.
+mod subscriptions;
+
 use axum::{Router, response::IntoResponse};
 use bluth::datastar::PatchSignals;
 use bluth::{Element, Endpoint, Route, Signal, Signals, View};
@@ -97,6 +99,10 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
                 CardContent::new((email, frequency, review)),
             )),
             Review::DIALOG,
+            bluth_ui::TextLink {
+                class: "mt-4",
+                ..bluth_ui::TextLink::new(subscriptions::SubscriptionsUrl, "Manage subscriptions")
+            },
         )),
     )
 }
@@ -145,6 +151,7 @@ async fn close() -> impl IntoResponse {
 
 pub fn router() -> Router {
     Router::new()
+        .merge(subscriptions::router())
         .merge(Endpoint::<UiUrl>::router(page))
         .merge(Endpoint::<ValidateUrl>::router(validate))
         .merge(Endpoint::<ReviewUrl>::router(review))

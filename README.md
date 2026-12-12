@@ -205,6 +205,32 @@ patch (empty means valid). The server still checks the submitted values.
 - Compose tables with `DataTable::new((Th("ID"), Th("Status")), rows)`.
   Each row is an ordinary component, for example `Row((Td::new("42"), Td::new("Ready")))`.
 
+### Server search, confirmations and commands
+
+The [subscriptions example](crates/bluth_docs/src/ui/subscriptions.rs) runs at
+[`/ui/subscriptions`](http://127.0.0.1:9123/ui/subscriptions). Its changes last
+until reload. Search sends a debounced action; the server patches the table's
+typed target, leaving the search input and its focus in place.
+
+```rust
+let search = SearchField::new("Search topics", Subscriptions::SEARCH, SearchUrl);
+let prompt = Confirmation::new("Pause weekly emails?", CancelUrl, "Pause");
+let form = Form {
+    pending: Some(Subscriptions::SAVING),
+    ..Form::new(ChangeUrl { id: 2, paused: true }, prompt)
+};
+```
+
+`Form` runs a typed action on submit, keeping native constraint validation.
+A pending signal prevents repeated submission. `Confirmation` focuses Cancel
+when opened inside a dialog. Use the same dismissal route for Cancel and Escape.
+
+For a small local list, `CommandPanel::new(query, items)` filters
+`CommandItem` labels without a request. Wrap related items in `CommandGroup`.
+Arrow keys move focus between the input and enabled matches. Enter in the input
+activates the first match. In the list, Home and End jump to the first and last
+matches. Tab retains its native behavior.
+
 ## Styling bluth_ui
 
 Load `bluth_ui::STYLESHEET` once. It contains the theme and component styles, generated

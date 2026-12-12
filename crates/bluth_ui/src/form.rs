@@ -1,8 +1,8 @@
-use crate::BorrowedAction;
+use crate::{AriaBool, BorrowedAction};
 use std::fmt;
 use std::time::Duration;
 
-use bluth::datastar::{Event, IntoAction, On, attr, bind, text};
+use bluth::datastar::{Event, IntoAction, On, attr, bind, indicator, text};
 use bluth::{AttrValue, Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
@@ -32,6 +32,59 @@ impl Default for ControlStyle {
             full_width: true,
         }
     }
+}
+
+/// Submit signals through a typed action. Native constraint validation and
+/// Enter still work. An optional indicator guards the whole form, not a button.
+#[derive(Element)]
+#[el(form, class = "bui-form", On { prevent: true, ..On::new(Event::Submit, Submission(action)) },
+    pending.map(indicator), pending.map(|key| attr("aria-busy", AriaBool(key))))]
+pub struct Form<R: IntoAction, C: Html> {
+    #[data]
+    pub action: R,
+    #[data]
+    #[default(None)]
+    pub pending: Option<SignalKey<bool>>,
+    #[attr(class)]
+    #[default("")]
+    pub class: &'static str,
+    #[el]
+    pub content: C,
+}
+
+struct Submission<'a, R>(&'a R);
+
+impl<R: IntoAction> IntoAction for Submission<'_, R> {
+    fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("if (el.getAttribute('aria-busy') !== 'true') { ")?;
+        self.0.write_action(f)?;
+        f.write_str(" }")
+    }
+}
+
+/// A live search is a binding and a debounced request, not a second form.
+#[derive(Element)]
+#[el(input, type = "search", bind(*query), aria-label = label,
+    On { debounce: Some(*debounce), ..On::new(Event::Input, BorrowedAction(action)) })]
+pub struct SearchField<R: IntoAction> {
+    #[data]
+    pub label: &'static str,
+    #[data]
+    pub query: SignalKey<String>,
+    #[data]
+    pub action: R,
+    #[data]
+    #[default(Duration::from_millis(200))]
+    pub debounce: Duration,
+    #[attr(placeholder)]
+    #[default(None)]
+    pub placeholder: Option<&'static str>,
+    #[attr(class)]
+    #[default]
+    pub style: ControlStyle,
+    #[attr(class)]
+    #[default("")]
+    pub class: &'static str,
 }
 
 /// Text-like controls share binding and validation behavior.

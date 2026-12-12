@@ -4,6 +4,8 @@ use bluth_assets::AssetBuild;
 
 #[path = "src/button/style.rs"]
 mod button;
+#[path = "src/command/style.rs"]
+mod command;
 #[path = "src/disclosure/style.rs"]
 mod disclosure;
 #[path = "src/form/style.rs"]
@@ -24,6 +26,7 @@ fn main() {
         append_css: vec![
             theme::SHARED.into(),
             button::RULES.into(),
+            command::RULES.into(),
             form::RULES.into(),
             disclosure::RULES.into(),
             modal::RULES.into(),

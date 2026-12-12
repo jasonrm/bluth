@@ -1,0 +1,80 @@
+import { test, expect } from "@playwright/test";
+
+test("search, cancel and submit keep the current result set", async ({ page }) => {
+  await page.goto("/ui/subscriptions");
+  const search = page.getByRole("searchbox", { name: "Search topics" });
+  const table = page.getByRole("table", { name: "Subscriptions" });
+  const dialog = page.getByRole("dialog", { name: "Change subscription" });
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await search.fill("nothing");
+  await expect(table).toContainText("No topics match");
+  await search.fill("rELeASe");
+  await expect(table).toContainText("Release notes");
+  await expect(search).toBeFocused();
+  await table.getByRole("button", { name: "Pause" }).click();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(table).toContainText("Active");
+  await table.getByRole("button", { name: "Pause" }).click();
+  await dialog.getByRole("button", { name: "Pause" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(table).toContainText("Paused");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await search.clear();
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await table.getByRole("button", { name: "Resume" }).click();
+  await dialog.getByRole("button", { name: "Resume" }).click();
+  await expect(table.getByRole("button", { name: "Pause" })).toHaveCount(3);
+});
+
+test("a pending confirmation ignores a second submit", async ({ page }) => {
+  let requests = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/subscriptions/*/change/*", async (route) => {
+    requests++;
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/ui/subscriptions");
+  await page.getByRole("button", { name: "Pause" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Pause" }).click();
+  await expect(dialog.locator("form")).toHaveAttribute("aria-busy", "true");
+  await page.keyboard.press("Enter");
+  release();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(1);
+  expect(requests).toBe(1);
+});
+
+test("command filtering and keyboard activation stay inside the panel", async ({ page }) => {
+  await page.goto("/ui/subscriptions");
+  const open = page.getByRole("button", { name: "Find a topic" });
+  const panel = page.getByRole("dialog", { name: "Find a topic" });
+  const input = panel.getByRole("searchbox");
+  await open.click();
+  await expect(input).toBeFocused();
+  await input.fill("no match");
+  await expect(panel.getByRole("status")).toBeVisible();
+  await expect(panel.getByRole("button")).toHaveCount(0);
+  await input.fill("E");
+  await expect(panel.getByRole("status")).toBeHidden();
+  await input.press("ArrowDown");
+  await expect(panel.getByRole("button", { name: "Build results" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(panel.getByRole("button", { name: "Weekly digest" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(open).toBeFocused();
+  await expect(page.getByRole("searchbox", { name: "Search topics" })).toHaveValue("Release notes");
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await open.click();
+  await expect(input).toHaveValue("");
+  await input.fill("weekly");
+  await input.press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("table")).toContainText("Weekly digest");
+});
