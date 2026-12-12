@@ -10,7 +10,7 @@ keywords = ["html", "web", "datastar", "assets"]
 categories = ["web-programming"]
 
 [dependencies]
-bluth = { path = "../bluth", version = "0.6.0" }
+bluth = { path = "../bluth", version = "0.6.1" }
 axum = { version = "0.8", optional = true, default-features = false }
 encre-css = { version = "0.21", optional = true }
 minifier = { version = "0.5", optional = true, default-features = false }
