@@ -10,7 +10,7 @@ publish = false
 bluth = { path = "../bluth", features = ["axum"] }
 bluth_assets = { path = "../bluth_assets", features = ["axum"] }
 axum = "0.8"
-lambda_http = "0.14"
+lambda_http = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
 
 [dev-dependencies]

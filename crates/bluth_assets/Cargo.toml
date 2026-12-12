@@ -12,8 +12,8 @@ categories = ["web-programming"]
 [dependencies]
 bluth = { path = "../bluth", version = "0.6.0" }
 axum = { version = "0.8", optional = true, default-features = false }
-encre-css = { version = "0.20", optional = true }
-minifier = { version = "0.3", optional = true, default-features = false }
+encre-css = { version = "0.21", optional = true }
+minifier = { version = "0.5", optional = true, default-features = false }
 
 [dev-dependencies]
 axum = "0.8"

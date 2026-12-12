@@ -680,7 +680,7 @@ fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStre
         match param {
             GenericParam::Type(tp) => {
                 if !req_type_params.contains(&tp.ident)
-                    && let Some(default_ty) = &tp.default
+                    && let Some((_, default_ty)) = &tp.default
                 {
                     substituted.insert(&tp.ident, default_ty);
                     ty_args.push(quote!(#default_ty));
@@ -688,7 +688,6 @@ fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStre
                 }
                 let mut clean = tp.clone();
                 clean.default = None;
-                clean.eq_token = None;
                 impl_params.push(GenericParam::Type(clean));
                 let id = &tp.ident;
                 ty_args.push(quote!(#id));
@@ -701,7 +700,6 @@ fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStre
             GenericParam::Const(cp) => {
                 let mut clean = cp.clone();
                 clean.default = None;
-                clean.eq_token = None;
                 impl_params.push(GenericParam::Const(clean));
                 let id = &cp.ident;
                 ty_args.push(quote!(#id));
@@ -1821,7 +1819,7 @@ fn type_mentions_param(ty: &Type, params: &HashSet<&Ident>) -> bool {
                         _ => false,
                     }),
                     PathArguments::Parenthesized(p) => {
-                        p.inputs.iter().any(|t| type_mentions_param(t, params))
+                        p.inputs.iter().any(|arg| type_mentions_param(&arg.ty, params))
                             || matches!(&p.output, syn::ReturnType::Type(_, t) if type_mentions_param(t, params))
                     }
                     PathArguments::None => false,
