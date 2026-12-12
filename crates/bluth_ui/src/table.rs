@@ -49,11 +49,15 @@ pub struct TableInner<H: Html, B: Html> {
 }
 
 #[derive(Element)]
-#[el(th, scope = "col", class = "py-2.5 px-4 font-medium whitespace-nowrap")]
+#[el(
+    th,
+    scope = "col",
+    class = "py-2.5 px-2 sm:px-4 font-medium whitespace-nowrap"
+)]
 pub struct Th<C: Html = &'static str>(pub C);
 
 #[derive(Element)]
-#[el(td, class = "py-3 px-4 align-middle")]
+#[el(td, class = "py-3 px-2 sm:px-4 align-middle")]
 pub struct Td<C: Html> {
     #[attr(class)]
     #[default("")]

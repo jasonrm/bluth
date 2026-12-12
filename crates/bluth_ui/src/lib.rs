@@ -43,6 +43,7 @@ pub mod alert;
 pub mod badge;
 pub mod button;
 pub mod card;
+pub mod collection;
 pub mod command;
 pub mod disclosure;
 pub mod form;
@@ -63,6 +64,7 @@ pub use button::{
     TextLink, TextLinkSize,
 };
 pub use card::{Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle};
+pub use collection::{BulkActions, Pager, Selection, SortDirection, SortHeader};
 pub use command::{
     CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPanel,
 };

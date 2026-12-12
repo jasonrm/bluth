@@ -231,6 +231,29 @@ Arrow keys move focus between the input and enabled matches. Enter in the input
 activates the first match. In the list, Home and End jump to the first and last
 matches. Tab retains its native behavior.
 
+### Server-rendered collections
+
+Try [Live jobs](http://127.0.0.1:9123/ui/jobs) and its [Rust source](crates/bluth_docs/src/ui/jobs.rs).
+This is a page-local simulation: review state resets on reload and progress
+streams for 15 seconds. It uses ordinary `DataTable` components, not a grid
+that owns the data source.
+
+```rust
+let row = Selection::new(Jobs::SELECTED, [job.id], job.name);
+let page = Selection::new(Jobs::SELECTED, visible_ids, "Select this page");
+let actions = BulkActions::new(Jobs::SELECTED, Button::action(ArchiveUrl, "Archive"));
+```
+
+- Initialize one `SignalKey<Vec<K>>` per selection. Use distinct, stable scalar IDs,
+  not row positions. A header checkbox affects only its supplied IDs; partial
+  membership renders a mixed state. The server must validate submitted IDs.
+- `SortHeader` announces the current direction and accepts an action for the next
+  ordering. `Pager::new(previous, summary, next)` accepts optional in-place actions;
+  keep `CursorPager` for ordinary links.
+- Use `Deferred` to load a typed region when visible. Patch the table and pager
+  together. Keep independent progress updates in `PatchSignals` so they never
+  replace the focused control or reset the selection.
+
 ## Styling bluth_ui
 
 Load `bluth_ui::STYLESHEET` once. It contains the theme and component styles, generated

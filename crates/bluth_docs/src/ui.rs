@@ -1,4 +1,5 @@
 //! An application composition: the domain owns the routes and the validation rule.
+mod jobs;
 mod subscriptions;
 
 use axum::{Router, response::IntoResponse};
@@ -100,6 +101,10 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
             )),
             Review::DIALOG,
             bluth_ui::TextLink {
+                class: "mt-4 mr-4",
+                ..bluth_ui::TextLink::new(jobs::JobsUrl, "Live jobs")
+            },
+            bluth_ui::TextLink {
                 class: "mt-4",
                 ..bluth_ui::TextLink::new(subscriptions::SubscriptionsUrl, "Manage subscriptions")
             },
@@ -152,6 +157,7 @@ async fn close() -> impl IntoResponse {
 pub fn router() -> Router {
     Router::new()
         .merge(subscriptions::router())
+        .merge(jobs::router())
         .merge(Endpoint::<UiUrl>::router(page))
         .merge(Endpoint::<ValidateUrl>::router(validate))
         .merge(Endpoint::<ReviewUrl>::router(review))
