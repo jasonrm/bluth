@@ -6,8 +6,8 @@ button.bui-control[aria-busy="true"] { opacity: 0.6; cursor: progress; }
   height: 1rem;
   border-radius: 9999px;
   background:
-    radial-gradient(circle at 0.5rem center, var(--bui-fg-muted) 0.32rem, transparent 0.35rem),
-    var(--bui-border-strong);
+    radial-gradient(circle at 0.5rem center, var(--bui-surface-solid) 0.32rem, transparent 0.35rem),
+    var(--bui-control-border);
 }
 .bui-switch[aria-checked="true"]::before {
   background:

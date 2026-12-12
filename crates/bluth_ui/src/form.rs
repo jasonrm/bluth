@@ -16,7 +16,7 @@ pub enum ControlSize {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ClassTokens)]
 #[class(
-    "bui-control bui-focus flex rounded-bui-sm border border-solid border-bui bg-bui-bg \
+    "bui-control bui-focus flex rounded-bui-sm border border-solid border-bui-control bg-bui-surface-solid \
     text-bui-fg bui-input-transition disabled:cursor-not-allowed disabled:opacity-50"
 )]
 pub struct ControlStyle {
@@ -222,7 +222,7 @@ pub struct NumberInput<N: AttrValue, A: Attrs = ()> {
 #[el(
     textarea, bind(*value),
     class = "bui-control bui-focus flex rounded-bui-sm border border-solid \
-    border-bui bg-bui-bg text-bui-fg bui-input-transition \
+    border-bui-control bg-bui-surface-solid text-bui-fg bui-input-transition \
     placeholder:[color:var(--bui-fg-subtle)] disabled:cursor-not-allowed disabled:opacity-50 \
     min-h-[4.75rem] w-full py-2 px-3 text-bui-sm resize-y"
 )]
@@ -295,7 +295,7 @@ pub struct CheckboxField<L: Html> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(input, type = "checkbox", bind(*value))]
+    #[el(input, type = "checkbox", bind(*value), class = "bui-focus")]
     #[default(())]
     pub input: (),
     #[data]
@@ -363,7 +363,7 @@ pub struct SliderInput {
     pub class: &'static str,
     #[el(input, type = "range", min = min, max = slider_max.unwrap_or(*max), step = step,
         aria-label = self.label, class = "flex-auto min-w-0 [accent-color:var(--bui-primary)] \
-        h-1.5 rounded-full bg-bui-border cursor-pointer",
+        h-6 bui-focus cursor-pointer",
         bluth::datastar::effect(RangeValue(*value)), On::new(Event::Input, RangeValue(*value)))]
     pub slider: (),
     #[el(input, type = "number", min = min, max = max, step = step,

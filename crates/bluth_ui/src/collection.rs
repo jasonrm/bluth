@@ -93,7 +93,7 @@ pub struct Pager<R: IntoAction, S: Html = &'static str> {
 /// let wrong = Selection::new(selected, ["a"], "Select");
 /// ```
 #[derive(Element)]
-#[el(input, type = "checkbox", class = "h-4 w-4 cursor-pointer [accent-color:var(--bui-primary)]",
+#[el(input, type = "checkbox", class = "bui-selection bui-focus h-4 w-4 cursor-pointer [accent-color:var(--bui-primary)]",
     value = fmt::from_fn(|f| write_json_value(ids.as_ref(), f)),
     disabled = ids.as_ref().is_empty(),
     effect(Checked(*selection)),
@@ -171,7 +171,7 @@ impl<K> SignalExpr for Summary<K> {
 
 /// Disable the whole group natively when nothing is selected.
 #[derive(Element)]
-#[el(fieldset, class = "m-0 p-0 [border:0] flex flex-wrap items-center gap-3 disabled:opacity-50",
+#[el(fieldset, class = "m-0 p-0 [border:0] flex flex-wrap items-center gap-3",
     aria-label = "Selection actions", attr("disabled", bluth::Not(Count(*selection))))]
 pub struct BulkActions<K, C: Html> {
     #[attr(class)]

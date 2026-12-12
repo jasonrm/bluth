@@ -90,7 +90,7 @@ pub enum MenuItemVariant {
     type = "button",
     class = "flex items-center gap-2 w-full [border:0] rounded-bui-sm py-[0.4375rem] px-2 \
     [background:transparent] [font-family:inherit] text-bui-compact font-medium text-left \
-    cursor-pointer disabled:opacity-50 disabled:pointer-events-none bui-color-transition bui-hover-outline-none bui-focus-visible-outline-none"
+    cursor-pointer disabled:opacity-50 disabled:pointer-events-none bui-color-transition bui-focus"
 )]
 pub struct MenuItem<C: Html = &'static str, A: Attrs = ()> {
     #[attr(class)]

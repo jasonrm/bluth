@@ -255,7 +255,7 @@ impl PageUrl {
 }
 
 #[derive(Element)]
-#[el(section, class = "max-w-3xl mx-auto", init(ProgressUrl))]
+#[el(section, class = "ui-example max-w-3xl mx-auto", init(ProgressUrl))]
 struct Workspace<C: Html> {
     #[attr(signals)]
     #[default]

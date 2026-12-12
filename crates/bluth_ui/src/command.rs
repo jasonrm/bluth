@@ -99,7 +99,7 @@ pub struct CommandInput<A: Attrs = ()> {
         input,
         type = "search", aria-label = label,
         class = "w-full h-11 [border:0] [background:transparent] text-bui-fg \
-            [font-family:inherit] text-bui-sm focus:[outline:none] \
+            [font-family:inherit] text-bui-sm bui-focus [--bui-focus-offset:-3px] \
             placeholder:[color:var(--bui-fg-subtle)]",
         autocomplete = "off",
         spellcheck = "false",
@@ -147,7 +147,7 @@ pub struct CommandGroup<C: Html> {
     type = "button",
     class = "bui-command flex items-center justify-between gap-2 w-full [border:0] rounded-bui-sm py-2 px-2.5 \
     text-bui-fg [font-family:inherit] text-bui-sm text-left cursor-pointer \
-    hover:[outline:none] focus-visible:[outline:none] hover:[background:var(--bui-secondary)] \
+    bui-focus [--bui-focus-offset:-2px] hover:[background:var(--bui-secondary)] \
     focus-visible:[background:var(--bui-secondary)] disabled:opacity-50 [background:transparent]"
 )]
 pub struct CommandItem<C: Html = &'static str, A: Attrs = ()> {

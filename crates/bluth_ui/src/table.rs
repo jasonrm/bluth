@@ -40,7 +40,7 @@ pub struct Row<C: Html>(pub C);
 pub struct TableInner<H: Html, B: Html> {
     #[el(
         thead,
-        class = "bg-bui-surface text-bui-xs uppercase tracking-[0.05em] text-bui-muted bui-border-b"
+        class = "bg-bui-surface text-bui-xxs uppercase tracking-[0.05em] text-bui-muted bui-border-b"
     )]
     #[el(tr)]
     pub head: H,

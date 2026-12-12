@@ -11,7 +11,7 @@ pub enum ButtonVariant {
     #[class("bg-bui-secondary text-bui-secondary-fg border-bui-strong bui-hover-secondary")]
     Secondary,
     #[class(
-        "[background:transparent] text-bui-fg border-bui bui-hover-bg-secondary bui-hover-border-strong"
+        "[background:transparent] text-bui-fg border-bui-strong bui-hover-bg-secondary bui-hover-border-strong"
     )]
     Outline,
     #[class(
@@ -19,7 +19,7 @@ pub enum ButtonVariant {
         bui-hover-text-fg"
     )]
     Ghost,
-    #[class("bg-bui-danger text-[#fafafa] [border-color:rgba(239,68,68,0.4)] bui-hover-danger")]
+    #[class("bg-bui-danger [color:var(--bui-danger-contrast)] border-transparent bui-hover-danger")]
     Destructive,
     #[class("bg-bui-danger-bg text-bui-danger-fg border-bui-danger bui-hover-border-danger")]
     DestructiveOutline,
@@ -154,7 +154,7 @@ pub enum TextLinkSize {
     a,
     class = "inline-flex items-center gap-1 whitespace-nowrap font-medium text-bui-muted underline \
     [text-decoration-color:var(--bui-border-strong)] underline-offset-4 rounded-[0.125rem] \
-    cursor-pointer bui-link-transition hover:[color:var(--bui-fg)] \
+    cursor-pointer bui-focus bui-link-transition hover:[color:var(--bui-fg)] \
     hover:[text-decoration-color:var(--bui-fg-muted)]"
 )]
 pub struct TextLink<H: AttrValue, C: Html = &'static str, A: Attrs = ()> {
@@ -222,7 +222,7 @@ impl fmt::Display for AriaBool {
     role = "switch",
     attr("aria-checked", AriaBool(*key)),
     On::new(Event::Click, Toggle(*key)),
-    class = "bui-switch bui-control inline-flex \
+    class = "bui-switch bui-focus bui-control inline-flex \
     items-center gap-1.5 min-h-7 p-0 [border:0] [background:transparent] text-bui-muted \
     text-bui-xs cursor-pointer"
 )]

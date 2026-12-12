@@ -276,7 +276,12 @@ fn main() {
 
 The default theme is dark. Set `data-theme="light"` on the root element for light
 mode. Override `--bui-*` properties after the library styles or on a parent of the
-components you want to retheme.
+components you want to retheme. Pair `--bui-primary` with `--bui-primary-fg` and
+`--bui-danger` with `--bui-danger-contrast` for filled actions. Use
+`--bui-control-border` for input boundaries, `--bui-ring` for keyboard focus,
+and `--bui-selected` for selected table rows. The stylesheet leaves the page
+canvas to the host: apply `--bui-bg`, `--bui-fg`, and `--bui-font-sans` to
+your app shell for matching backgrounds, text, and typography.
 
 For library changes, put utility literals in the component's `#[el]` or
 `#[class]` attributes. Shared tokens and utility aliases live in

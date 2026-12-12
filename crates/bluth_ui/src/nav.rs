@@ -43,7 +43,7 @@ pub struct TabBar<C: Html> {
 
 #[derive(Element)]
 #[el(a, class = "inline-flex items-center gap-1.5 rounded-bui-sm py-1.5 px-3 text-bui-xs font-medium \
-    no-underline whitespace-nowrap bui-color-transition hover:[color:var(--bui-fg)] \
+    no-underline whitespace-nowrap bui-focus bui-color-transition hover:[color:var(--bui-fg)] \
     hover:[background:var(--bui-surface-muted)]", aria-current = self.active.then_some("page"))]
 pub struct TabLink<H: AttrValue, C: Html = &'static str> {
     #[attr(href)]
@@ -60,7 +60,7 @@ pub struct TabLink<H: AttrValue, C: Html = &'static str> {
 
 #[derive(Element)]
 #[el(a, class = "flex items-center justify-between gap-2 rounded-bui-sm py-1.5 px-2.5 text-bui-sm \
-    font-medium no-underline bui-color-transition hover:[background:var(--bui-surface)] \
+    font-medium no-underline bui-focus bui-color-transition hover:[background:var(--bui-surface)] \
     hover:[color:var(--bui-fg)]", aria-current = self.active.then_some("page"))]
 pub struct SidebarLink<H: AttrValue, C: Html = &'static str> {
     #[attr(href)]

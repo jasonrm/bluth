@@ -3,7 +3,10 @@ use bluth_assets::AssetBuild;
 fn main() {
     AssetBuild {
         url_prefix: "/assets".to_string(),
-        append_css: vec![bluth_ui::STYLESHEET.into()],
+        append_css: vec![
+            bluth_ui::STYLESHEET.into(),
+            "body:has(main > .ui-example) { background: var(--bui-bg); color: var(--bui-fg); font-family: var(--bui-font-sans); }".into(),
+        ],
         ..AssetBuild::default()
     }
     .emit_from_env()

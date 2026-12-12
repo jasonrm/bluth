@@ -1,5 +1,7 @@
 pub const RULES: &str = r#"
 .bui-form[aria-busy="true"] button[type="submit"] { opacity: 0.6; cursor: progress; }
+.bui-input-transition::placeholder { color: var(--bui-fg-subtle); opacity: 1; }
+.bui-input-transition[aria-invalid="true"] { border-color: var(--bui-danger); }
 .bui-select {
   appearance: none;
   -webkit-appearance: none;

@@ -57,7 +57,7 @@ struct Subscriptions {
 }
 
 #[derive(Element)]
-#[el(section, class = "max-w-2xl mx-auto")]
+#[el(section, class = "ui-example max-w-2xl mx-auto")]
 struct Directory<C: Html> {
     #[attr(signals)]
     #[default]

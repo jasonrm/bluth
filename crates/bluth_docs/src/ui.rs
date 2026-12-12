@@ -39,7 +39,7 @@ struct Preferences {
 }
 
 #[derive(Element)]
-#[el(section, class = "max-w-lg mx-auto")]
+#[el(section, class = "ui-example max-w-lg mx-auto")]
 struct Settings<C: bluth::Html> {
     #[attr(signals)]
     #[default(Preferences { days: 7, ..Preferences::default() })]

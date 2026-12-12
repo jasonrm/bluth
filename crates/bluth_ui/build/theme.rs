@@ -1,22 +1,24 @@
 pub const TOKENS: &str = r#"
 :root {
   color-scheme: dark;
-  --bui-bg: #09090b;
-  --bui-surface: rgba(24, 24, 27, 0.65);
-  --bui-surface-solid: #111114;
-  --bui-surface-muted: rgba(9, 9, 11, 0.55);
-  --bui-border: #27272a;
-  --bui-border-strong: #3f3f46;
-  --bui-fg: #fafafa;
-  --bui-fg-muted: #a1a1aa;
-  --bui-fg-subtle: #71717a;
-  --bui-primary: #fafafa;
-  --bui-primary-fg: #18181b;
-  --bui-primary-hover: #e4e4e7;
-  --bui-secondary: #27272a;
-  --bui-secondary-fg: #f4f4f5;
-  --bui-secondary-hover: #3f3f46;
-  --bui-ring: #d4d4d8;
+  --bui-bg: #0c1216;
+  --bui-surface: #151e23;
+  --bui-surface-solid: #151e23;
+  --bui-surface-muted: #10181d;
+  --bui-border: #303c42;
+  --bui-border-strong: #53636a;
+  --bui-fg: #f1f6f6;
+  --bui-fg-muted: #b5c4c8;
+  --bui-fg-subtle: #97abb1;
+  --bui-primary: #66e3c1;
+  --bui-primary-fg: #072923;
+  --bui-primary-hover: #92efd5;
+  --bui-secondary: #26363d;
+  --bui-secondary-fg: #e9f2f4;
+  --bui-secondary-hover: #364950;
+  --bui-ring: #78edd2;
+  --bui-control-border: #80959c;
+  --bui-selected: #173630;
   --bui-info-bg: rgba(8, 47, 73, 0.45);
   --bui-info-border: rgba(12, 74, 110, 0.75);
   --bui-info-fg: #bae6fd;
@@ -26,11 +28,12 @@ pub const TOKENS: &str = r#"
   --bui-warning-bg: rgba(69, 26, 3, 0.5);
   --bui-warning-border: rgba(120, 53, 15, 0.75);
   --bui-warning-fg: #fde68a;
-  --bui-danger: rgba(220, 38, 38, 0.92);
-  --bui-danger-hover: #ef4444;
+  --bui-danger: #bd2539;
+  --bui-danger-hover: #9e1930;
   --bui-danger-bg: rgba(69, 10, 10, 0.5);
   --bui-danger-border: rgba(127, 29, 29, 0.75);
   --bui-danger-fg: #fecaca;
+  --bui-danger-contrast: #ffffff;
   --bui-radius-sm: 0.375rem;
   --bui-radius-md: 0.5rem;
   --bui-radius-lg: 0.75rem;
@@ -40,22 +43,24 @@ pub const TOKENS: &str = r#"
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bui-bg: #ffffff;
+  --bui-bg: #f3f6f6;
   --bui-surface: #ffffff;
   --bui-surface-solid: #ffffff;
-  --bui-surface-muted: #f4f4f5;
-  --bui-border: #e4e4e7;
-  --bui-border-strong: #d4d4d8;
-  --bui-fg: #09090b;
-  --bui-fg-muted: #52525b;
-  --bui-fg-subtle: #71717a;
-  --bui-primary: #18181b;
-  --bui-primary-fg: #fafafa;
-  --bui-primary-hover: #27272a;
-  --bui-secondary: #f4f4f5;
-  --bui-secondary-fg: #18181b;
-  --bui-secondary-hover: #e4e4e7;
-  --bui-ring: #18181b;
+  --bui-surface-muted: #f7f9fa;
+  --bui-border: #d8e1e3;
+  --bui-border-strong: #a8babf;
+  --bui-fg: #14252c;
+  --bui-fg-muted: #465d65;
+  --bui-fg-subtle: #536971;
+  --bui-primary: #006c59;
+  --bui-primary-fg: #ffffff;
+  --bui-primary-hover: #005344;
+  --bui-secondary: #e5edef;
+  --bui-secondary-fg: #1c343c;
+  --bui-secondary-hover: #d5e2e5;
+  --bui-ring: #006856;
+  --bui-control-border: #718389;
+  --bui-selected: #e0f5ee;
   --bui-info-bg: #f0f9ff;
   --bui-info-border: #bae6fd;
   --bui-info-fg: #0369a1;
@@ -74,6 +79,10 @@ pub const TOKENS: &str = r#"
 
 /// Named utilities keep theme references in one place without fixing their values at build time.
 pub const UTILITIES: &[(&str, &str)] = &[
+    (
+        "border-bui-control",
+        "[border-color:var(--bui-control-border)]",
+    ),
     ("bg-bui-bg", "[background:var(--bui-bg)]"),
     ("bg-bui-border", "[background:var(--bui-border)]"),
     ("bg-bui-danger", "[background:var(--bui-danger)]"),
@@ -137,10 +146,6 @@ pub const UTILITIES: &[(&str, &str)] = &[
         "[&:not(:disabled)]:focus-visible:[background:var(--bui-secondary)]",
     ),
     (
-        "bui-focus-visible-outline-none",
-        "[&:not(:disabled)]:focus-visible:[outline:none]",
-    ),
-    (
         "bui-hover-bg-danger",
         "[&:not(:disabled)]:hover:[background:var(--bui-danger-bg)]",
     ),
@@ -169,10 +174,6 @@ pub const UTILITIES: &[(&str, &str)] = &[
         "[&:not(:disabled)]:hover:[border-color:var(--bui-danger)]",
     ),
     (
-        "bui-hover-outline-none",
-        "[&:not(:disabled)]:hover:[outline:none]",
-    ),
-    (
         "bui-hover-text-fg",
         "[&:not(:disabled)]:hover:[color:var(--bui-fg)]",
     ),
@@ -199,19 +200,24 @@ pub const UTILITIES: &[(&str, &str)] = &[
     ("text-bui-subtle", "[color:var(--bui-fg-subtle)]"),
     ("text-bui-success-fg", "[color:var(--bui-success-fg)]"),
     ("text-bui-warning-fg", "[color:var(--bui-warning-fg)]"),
-    ("text-bui-xs", "text-[0.75rem]"),
-    ("text-bui-xxs", "text-[0.6875rem]"),
+    ("text-bui-xs", "text-[0.8125rem]"),
+    ("text-bui-xxs", "text-[0.75rem]"),
 ];
 
 pub const SHARED: &str = r#"
 .bui-focus:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 1px var(--bui-ring);
+  outline: 2px solid var(--bui-ring);
+  outline-offset: var(--bui-focus-offset, 2px);
 }
 @keyframes bui-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
 .bui-pulse { animation: bui-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .bui-pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bui-pulse { animation: none; }
+  .bui-button-transition, .bui-color-transition, .bui-input-transition, .bui-link-transition {
+    transition: none;
+  }
+}
 "#;

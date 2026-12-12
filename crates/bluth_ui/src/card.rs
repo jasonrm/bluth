@@ -35,7 +35,7 @@ pub struct CardHeader<L: Html, R: Html = ()> {
 }
 
 #[derive(Element)]
-#[el(h2, class = "m-0 text-bui-sm font-semibold tracking-[-0.01em]")]
+#[el(h2, class = "m-0 text-base font-semibold tracking-[-0.01em]")]
 pub struct CardTitle<C: Html = &'static str>(pub C);
 
 #[derive(Element)]
