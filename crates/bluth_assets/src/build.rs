@@ -69,6 +69,7 @@ pub struct AssetBuild {
     pub scan_dirs: Vec<PathBuf>,
     pub prepend_css: Vec<String>,
     pub append_css: Vec<String>,
+    pub preflight: bool,
     pub minify_css: bool,
     pub include_datastar: bool,
     pub emit_rerun_directives: bool,
@@ -82,6 +83,7 @@ impl Default for AssetBuild {
             scan_dirs: vec![PathBuf::from("src")],
             prepend_css: Vec::new(),
             append_css: Vec::new(),
+            preflight: true,
             minify_css: true,
             include_datastar: true,
             emit_rerun_directives: true,
@@ -117,10 +119,11 @@ impl AssetBuild {
         let utility_css = if sources.is_empty() {
             String::new()
         } else {
-            encre_css::generate(
-                sources.iter().map(String::as_str),
-                &encre_css::Config::default(),
-            )
+            let mut config = encre_css::Config::default();
+            if !self.preflight {
+                config.preflight = encre_css::Preflight::None;
+            }
+            encre_css::generate(sources.iter().map(String::as_str), &config)
         };
 
         let mut combined_css = String::new();
@@ -289,6 +292,33 @@ mod tests {
         assert!(generated_rs.contains("pub const DATASTAR: bluth_assets::StaticAsset"));
         assert!(generated_rs.contains("pub const ISLANDS: bluth_assets::StaticAsset"));
         assert!(generated_rs.contains("pub const CATALOG: bluth_assets::AssetCatalog"));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn asset_build_respects_preflight_flag() {
+        let root = std::env::temp_dir().join(format!("bluth-assets-preflight-{}", std::process::id()));
+        let src_dir = root.join("src");
+        let out_dir = root.join("out");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&src_dir).expect("create src");
+        fs::write(src_dir.join("page.rs"), r#"const C: &str = "flex gap-2";"#).expect("write");
+
+        AssetBuild {
+            scan_dirs: vec![src_dir],
+            preflight: false,
+            minify_css: false,
+            emit_rerun_directives: false,
+            ..AssetBuild::default()
+        }
+        .emit(&out_dir)
+        .expect("emit");
+
+        let css = fs::read_to_string(out_dir.join("assets/styles.css")).expect("read css");
+        assert!(css.contains(".flex"));
+        assert!(css.contains(".gap-2"));
+        assert!(!css.contains("*,::before,::after") && !css.contains("*, ::before, ::after"));
 
         let _ = fs::remove_dir_all(&root);
     }
