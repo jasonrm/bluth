@@ -19,23 +19,19 @@ pub enum BadgeVariant {
     Info,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "inline-flex items-center gap-1 rounded-bui-sm border border-solid py-0.5 px-2 \
+#[derive(Element)]
+#[el(
+    span,
+    class = "inline-flex items-center gap-1 rounded-bui-sm border border-solid py-0.5 px-2 \
     text-bui-xs font-medium leading-4 whitespace-nowrap"
 )]
-pub struct BadgeStyle {
-    pub variant: BadgeVariant,
-    #[class(true = "font-bui-mono")]
-    pub mono: bool,
-}
-
-#[derive(Element)]
-#[el(span)]
 pub struct Badge<C: Html = &'static str> {
     #[attr(class)]
     #[default]
-    pub style: BadgeStyle,
+    pub variant: BadgeVariant,
+    #[class(true = "font-bui-mono")]
+    #[default]
+    pub mono: bool,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,

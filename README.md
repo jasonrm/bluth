@@ -167,7 +167,43 @@ async fn main() {
 - **`bluth::testing`**: `SseTranscript`, `SseBody`, `Pretty`, `DatastarGet`, `DatastarGetSignals`, `DatastarPost`
 - **Optional companion crates**:
   - **`bluth_assets`**: bundled offline Datastar v1.0.5 JS, `encre-css` + CSS minification `build.rs` helper (`AssetBuild`), content-hashed `StaticAsset` / `AssetCatalog` Axum router (`ETag` + `304 Not Modified`), and typed `StylesheetLink` / `ScriptModule` head elements
-  - **`bluth_ui`**: optional typed UI controls and Datastar shells (`Button`, `SubmitButton`, `ButtonLink`, `TextLink`, `Switch`, `Field`, `TextInput`, `NumberInput`, `Textarea`, `Select`, `CheckboxField`, `SliderInput`, `ClampedSliderInput`, `SubPanel`, `Card*`, `Alert` / `NoticeSlot`, `Badge`, `PageHeader`, `TabBar`, `Sidebar*`, `StatCard`, `EmptyState`, `LoadingState`, `CursorPager`, `DataTable`, `ModalHost` / `ModalDialog`) styled with component-local utilities and overridable `--bui-*` CSS custom properties
+  - **`bluth_ui`**: optional composable controls, typed feedback and native dialogs, styled with component-local utilities and overridable `--bui-*` custom properties.
+
+## Composing bluth_ui components
+
+Run `BLUTH_DOCS_ADDR=127.0.0.1:9123 cargo run -p bluth_docs` and open
+[`/ui`](http://127.0.0.1:9123/ui) for a working [settings example](crates/bluth_docs/src/ui.rs).
+It uses the bundled Datastar runtime, typed routes and real SSE responses.
+
+Give a reusable behavior a type, and use values for variations of that behavior.
+For example, email is an input kind; validation is a relationship between a
+control, an error signal and a server action:
+
+```rust
+let email = ValidatedField {
+    kind: InputKind::Email,
+    ..ValidatedField::new("Email", Preferences::EMAIL, Preferences::EMAIL_ERROR, ValidateUrl)
+};
+
+let review = Button {
+    pending: Some(Pending(Preferences::REVIEWING)),
+    ..Button::action(ReviewUrl, "Review settings")
+};
+
+Card::new(CardContent::new((email, review)))
+```
+
+Initialize the signals on the enclosing component with `#[attr(signals)]`.
+Use distinct keys for independent controls. Validation returns a string signal
+patch (empty means valid). The server still checks the submitted values.
+
+- Pass content to `Popover::new(open, label, panel)`, not another trigger button.
+  The popover supplies the native button and coordinates its state with the panel.
+- Use `Dialog<Modal<C>, R>`, `Dialog<Sheet<C>, R>` or `Dialog<CommandPanel<C>, R>`
+  for a named destination. Render the closed dialog once. Return `.patch(Some(panel))`
+  to open it and `.patch(None)` to close it. Include a visible close action in the panel.
+- Compose tables with `DataTable::new((Th("ID"), Th("Status")), rows)`.
+  Each row is an ordinary component, for example `Row((Td::new("42"), Td::new("Ready")))`.
 
 ## Styling bluth_ui
 
@@ -192,11 +228,6 @@ fn main() {
 The default theme is dark. Set `data-theme="light"` on the root element for light
 mode. Override `--bui-*` properties after the library styles or on a parent of the
 components you want to retheme.
-
-**Migrating:** Component constructors and theme variables are unchanged. The old
-component selectors (for example, `.bui-btn-primary`) are no longer emitted.
-Use typed style fields for variants and sizes, and supply your own stable class
-through the component's `class` field for application-specific CSS or test hooks.
 
 For library changes, put utility literals in the component's `#[el]` or
 `#[class]` attributes. Shared tokens and utility aliases live in

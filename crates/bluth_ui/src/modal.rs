@@ -15,6 +15,32 @@ impl<A: IntoAction> IntoAction for BackdropDismiss<A> {
 /// A persistent, named native dialog. Patch the same id with Some(panel) or None.
 /// The browser owns top-layer placement, focus containment and restoration.
 /// The dismissal action must return the closed state, just like a close button.
+///
+/// ```
+/// use bluth::Route;
+/// use bluth_ui::{Dialog, Modal};
+///
+/// #[derive(Route)]
+/// #[route(POST "/close")]
+/// struct Close;
+///
+/// const DETAILS: Dialog<Modal<&str>, Close> = Dialog::new("details", "Details", Close);
+/// let initial = DETAILS.to_string();
+/// let open = DETAILS.patch(Some(Modal("Status: ready")));
+/// let close = DETAILS.patch(None);
+/// assert!(open.to_string().contains("Status: ready"));
+/// assert!(close.to_string().contains(&initial));
+/// ```
+///
+/// ```compile_fail
+/// use bluth::Route;
+/// use bluth_ui::{Dialog, Modal, Sheet};
+/// #[derive(Route)]
+/// #[route(POST "/close")]
+/// struct Close;
+/// let dialog: Dialog<Modal<&str>, Close> = Dialog::new("details", "Details", Close);
+/// dialog.patch(Some(Sheet::new("wrong panel")));
+/// ```
 #[derive(Element)]
 #[el(dialog, no_new, target, aria-label = label, class = "bui-dialog",
     preserve_attr("open"),
@@ -24,7 +50,7 @@ impl<A: IntoAction> IntoAction for BackdropDismiss<A> {
 )]
 pub struct Dialog<C: Html, R: IntoAction> {
     #[data]
-    pub target: Target<C>,
+    pub target: Target<Self>,
     #[data]
     pub label: &'static str,
     #[data]

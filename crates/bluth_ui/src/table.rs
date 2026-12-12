@@ -3,6 +3,7 @@ use bluth::{Element, Html};
 #[derive(Element)]
 #[el(
     div,
+    no_new,
     class = "w-full overflow-x-auto rounded-bui-md border border-solid border-bui"
 )]
 pub struct DataTable<H: Html, B: Html> {
@@ -12,6 +13,19 @@ pub struct DataTable<H: Html, B: Html> {
     #[el(table, class = "w-full text-bui-sm text-left border-collapse")]
     pub table: TableInner<H, B>,
 }
+
+impl<H: Html, B: Html> DataTable<H, B> {
+    pub const fn new(head: H, body: B) -> Self {
+        Self {
+            class: "",
+            table: TableInner { head, body },
+        }
+    }
+}
+
+#[derive(Element)]
+#[el(tr)]
+pub struct Row<C: Html>(pub C);
 
 #[derive(Element)]
 pub struct TableInner<H: Html, B: Html> {
@@ -26,7 +40,7 @@ pub struct TableInner<H: Html, B: Html> {
 }
 
 #[derive(Element)]
-#[el(th, class = "py-2.5 px-4 font-medium whitespace-nowrap")]
+#[el(th, scope = "col", class = "py-2.5 px-4 font-medium whitespace-nowrap")]
 pub struct Th<C: Html = &'static str>(pub C);
 
 #[derive(Element)]

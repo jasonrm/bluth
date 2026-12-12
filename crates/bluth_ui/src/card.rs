@@ -1,18 +1,14 @@
-use bluth::{Attrs, ClassTokens, Element, Html};
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("rounded-bui-lg border border-solid border-bui bg-bui-surface text-bui-fg")]
-pub struct CardStyle {
-    #[class(true = "overflow-hidden")]
-    pub clip: bool,
-}
+use bluth::{Attrs, Element, Html};
 
 #[derive(Element)]
-#[el(section)]
+#[el(
+    section,
+    class = "rounded-bui-lg border border-solid border-bui bg-bui-surface text-bui-fg"
+)]
 pub struct Card<B: Html, A: Attrs = ()> {
-    #[attr(class)]
+    #[class(true = "overflow-hidden")]
     #[default]
-    pub style: CardStyle,
+    pub clip: bool,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,

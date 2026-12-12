@@ -149,25 +149,20 @@ pub enum TextLinkSize {
     Md,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "inline-flex items-center gap-1 whitespace-nowrap font-medium text-bui-muted underline \
+#[derive(Element)]
+#[el(
+    a,
+    class = "inline-flex items-center gap-1 whitespace-nowrap font-medium text-bui-muted underline \
     [text-decoration-color:var(--bui-border-strong)] underline-offset-4 rounded-[0.125rem] \
     cursor-pointer bui-link-transition hover:[color:var(--bui-fg)] \
     hover:[text-decoration-color:var(--bui-fg-muted)]"
 )]
-pub struct TextLinkStyle {
-    pub size: TextLinkSize,
-}
-
-#[derive(Element)]
-#[el(a)]
 pub struct TextLink<H: AttrValue, C: Html = &'static str, A: Attrs = ()> {
     #[attr(href)]
     pub href: H,
     #[attr(class)]
     #[default]
-    pub style: TextLinkStyle,
+    pub size: TextLinkSize,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,

@@ -26,21 +26,12 @@ pub enum PopoverAlign {
     End,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "absolute [top:calc(100%_+_0.375rem)] [z-index:45] min-w-[12rem] rounded-bui-md border \
-    border-solid border-bui bg-bui-surface-solid text-bui-fg \
-    [box-shadow:0_12px_32px_rgba(0,0,0,0.38)] p-1.5"
-)]
-pub struct PopoverPanelStyle {
-    pub align: PopoverAlign,
-}
-
 /// A disclosure button and a panel. Supply a unique boolean key per instance.
 /// The trigger is the button's content, not another interactive element.
 #[derive(Element)]
 #[el(div, class = "relative inline-flex",
     On { outside: true, ..On::new(Event::Click, Assign(*open, false)) },
+    On { outside: true, ..On::new(Event::Custom("focusin"), Assign(*open, false)) },
     On::new(Event::Keydown, EscapeClose(*open))
 )]
 pub struct Popover<T: Html, P: Html> {
@@ -61,11 +52,13 @@ pub struct Popover<T: Html, P: Html> {
     pub trigger: T,
     #[data]
     #[default]
-    pub panel_style: PopoverPanelStyle,
+    pub align: PopoverAlign,
     #[data]
     #[default("")]
     pub panel_class: &'static str,
-    #[el(div, id = open.name, class = panel_style, class = panel_class, style = "display:none", show(*open))]
+    #[el(div, id = open.name, class = "absolute [top:calc(100%_+_0.375rem)] [z-index:45] min-w-[12rem] rounded-bui-md border \
+    border-solid border-bui bg-bui-surface-solid text-bui-fg \
+    [box-shadow:0_12px_32px_rgba(0,0,0,0.38)] p-1.5", class = align, class = panel_class, style = "display:none", show(*open))]
     pub panel: P,
 }
 
@@ -91,22 +84,18 @@ pub enum MenuItemVariant {
     Destructive,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "flex items-center gap-2 w-full [border:0] rounded-bui-sm py-[0.4375rem] px-2 \
+#[derive(Element)]
+#[el(
+    button,
+    type = "button",
+    class = "flex items-center gap-2 w-full [border:0] rounded-bui-sm py-[0.4375rem] px-2 \
     [background:transparent] [font-family:inherit] text-bui-compact font-medium text-left \
     cursor-pointer disabled:opacity-50 disabled:pointer-events-none bui-color-transition bui-hover-outline-none bui-focus-visible-outline-none"
 )]
-pub struct MenuItemStyle {
-    pub variant: MenuItemVariant,
-}
-
-#[derive(Element)]
-#[el(button, type = "button")]
 pub struct MenuItem<C: Html = &'static str, A: Attrs = ()> {
     #[attr(class)]
     #[default]
-    pub style: MenuItemStyle,
+    pub variant: MenuItemVariant,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -123,9 +112,7 @@ pub struct MenuItem<C: Html = &'static str, A: Attrs = ()> {
 impl<C: Html, R: IntoAction> MenuItem<C, On<R>> {
     pub const fn action(action: R, label: C) -> Self {
         Self {
-            style: MenuItemStyle {
-                variant: MenuItemVariant::Default,
-            },
+            variant: MenuItemVariant::Default,
             class: "",
             disabled: false,
             attrs: On::new(Event::Click, action),

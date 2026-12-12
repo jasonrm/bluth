@@ -4,7 +4,7 @@ use bluth::datastar::PatchSignals;
 use bluth::{Element, Endpoint, Route, Signal, Signals, View};
 use bluth_ui::{
     Button, Card, CardContent, CardHeader, CardTitle, Dialog, InputKind, Modal, ModalBody,
-    ModalFooter, Pending, Popover, Switch, ValidatedField,
+    ModalFooter, Pending, Popover, PopoverAlign, SliderInput, Switch, ValidatedField,
 };
 
 use crate::layout::AppLayout;
@@ -31,6 +31,7 @@ struct Preferences {
     email_error: String,
     options_open: bool,
     notifications: bool,
+    days: i64,
     reviewing: bool,
 }
 
@@ -38,7 +39,7 @@ struct Preferences {
 #[el(section, class = "max-w-lg mx-auto")]
 struct Settings<C: bluth::Html> {
     #[attr(signals)]
-    #[default]
+    #[default(Preferences { days: 7, ..Preferences::default() })]
     signals: Preferences,
     #[el]
     body: C,
@@ -50,6 +51,8 @@ struct Review {
     title: ModalBody<CardTitle>,
     #[el(p, class = "px-5 pb-4")]
     address: String,
+    #[el(p, class = "px-5 pb-4")]
+    delivery: String,
     #[el]
     actions: ModalFooter<Button<&'static str, bluth::datastar::On<CloseUrl>>>,
 }
@@ -60,11 +63,14 @@ impl Review {
 }
 
 async fn page(view: View<AppLayout>) -> impl IntoResponse {
-    let options = Popover::new(
-        Preferences::OPTIONS_OPEN,
-        "Options",
-        Switch::new(Preferences::NOTIFICATIONS, "Email notifications"),
-    );
+    let options = Popover {
+        align: PopoverAlign::End,
+        ..Popover::new(
+            Preferences::OPTIONS_OPEN,
+            "Options",
+            Switch::new(Preferences::NOTIFICATIONS, "Email notifications"),
+        )
+    };
     let email = ValidatedField {
         kind: InputKind::Email,
         placeholder: Some("you@example.com"),
@@ -75,6 +81,10 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
             ValidateUrl,
         )
     };
+    let frequency = SliderInput {
+        slider_max: Some(14),
+        ..SliderInput::new("Days between emails", Preferences::DAYS, 1, 30)
+    };
     let review = Button {
         pending: Some(Pending(Preferences::REVIEWING)),
         ..Button::action(ReviewUrl, "Review settings")
@@ -84,7 +94,7 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
         Settings::new((
             Card::new((
                 CardHeader::new(CardTitle("Notification settings"), options),
-                CardContent::new((email, review)),
+                CardContent::new((email, frequency, review)),
             )),
             Review::DIALOG,
         )),
@@ -116,6 +126,11 @@ async fn review(Signal(settings): Signal<Preferences>) -> axum::response::Respon
             .patch(Some(Modal(Review {
                 title: ModalBody::new(CardTitle("Review settings")),
                 address: settings.email,
+                delivery: if settings.notifications {
+                    format!("Email interval: {} days", settings.days)
+                } else {
+                    "Email notifications are off".to_owned()
+                },
                 actions: ModalFooter::new(Button::action(CloseUrl, "Close")),
             })))
             .into_response()

@@ -1,30 +1,30 @@
-use bluth::{AttrValue, ClassTokens, Element, Html};
+use bluth::{AttrValue, Element, Html};
 
-use crate::button::{TextLink, TextLinkSize, TextLinkStyle};
+use crate::button::TextLink;
 
 #[derive(Element)]
 #[el(
     div,
     class = "flex flex-wrap items-start justify-between gap-4 pb-5 bui-border-b"
 )]
-pub struct PageHeader<A: Html = ()> {
+pub struct PageHeader<A: Html = (), H: Html = PageHeading> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
     #[el]
-    pub heading: PageHeading,
+    pub heading: H,
     #[el(div, class = "flex flex-wrap items-center gap-2")]
     pub actions: A,
 }
 
 #[derive(Element)]
 #[el(div, class = "flex flex-col gap-1 min-w-0")]
-pub struct PageHeading {
+pub struct PageHeading<T: Html = &'static str, D: Html = &'static str> {
     #[el(h1, class = "m-0 text-[1.25rem] font-semibold tracking-[-0.02em]")]
-    pub title: String,
+    pub title: T,
     #[el(p, class = "m-0 text-bui-sm text-bui-muted")]
     #[default(None)]
-    pub description: Option<String>,
+    pub description: Option<D>,
 }
 
 #[derive(Element)]
@@ -41,25 +41,16 @@ pub struct TabBar<C: Html> {
     pub items: C,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "inline-flex items-center gap-1.5 rounded-bui-sm py-1.5 px-3 text-bui-xs font-medium \
-    no-underline whitespace-nowrap bui-color-transition hover:[color:var(--bui-fg)] \
-    hover:[background:var(--bui-surface-muted)]"
-)]
-pub struct TabLinkStyle {
-    #[class(true = "bg-bui-secondary text-bui-fg", false = "text-bui-muted")]
-    pub active: bool,
-}
-
 #[derive(Element)]
-#[el(a)]
+#[el(a, class = "inline-flex items-center gap-1.5 rounded-bui-sm py-1.5 px-3 text-bui-xs font-medium \
+    no-underline whitespace-nowrap bui-color-transition hover:[color:var(--bui-fg)] \
+    hover:[background:var(--bui-surface-muted)]", aria-current = self.active.then_some("page"))]
 pub struct TabLink<H: AttrValue, C: Html = &'static str> {
     #[attr(href)]
     pub href: H,
-    #[attr(class)]
     #[default]
-    pub style: TabLinkStyle,
+    #[class(true = "bg-bui-secondary text-bui-fg", false = "text-bui-muted")]
+    pub active: bool,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -67,25 +58,16 @@ pub struct TabLink<H: AttrValue, C: Html = &'static str> {
     pub label: C,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "flex items-center justify-between gap-2 rounded-bui-sm py-1.5 px-2.5 text-bui-sm \
-    font-medium no-underline bui-color-transition hover:[background:var(--bui-surface)] \
-    hover:[color:var(--bui-fg)]"
-)]
-pub struct SidebarLinkStyle {
-    #[class(true = "bg-bui-secondary text-bui-fg", false = "text-bui-muted")]
-    pub active: bool,
-}
-
 #[derive(Element)]
-#[el(a)]
+#[el(a, class = "flex items-center justify-between gap-2 rounded-bui-sm py-1.5 px-2.5 text-bui-sm \
+    font-medium no-underline bui-color-transition hover:[background:var(--bui-surface)] \
+    hover:[color:var(--bui-fg)]", aria-current = self.active.then_some("page"))]
 pub struct SidebarLink<H: AttrValue, C: Html = &'static str> {
     #[attr(href)]
     pub href: H,
-    #[attr(class)]
     #[default]
-    pub style: SidebarLinkStyle,
+    #[class(true = "bg-bui-secondary text-bui-fg", false = "text-bui-muted")]
+    pub active: bool,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -112,20 +94,20 @@ pub struct SidebarGroup<C: Html> {
     class = "flex flex-col gap-1 rounded-bui-md border border-solid border-bui \
     bg-bui-surface py-3 px-4"
 )]
-pub struct StatCard {
+pub struct StatCard<L: Html, V: Html, D: Html = &'static str> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
     #[el(span, class = "text-bui-xs font-medium text-bui-muted")]
-    pub label: String,
+    pub label: L,
     #[el(
         span,
         class = "text-[1.125rem] font-semibold font-bui-mono tracking-[-0.02em]"
     )]
-    pub value: String,
+    pub value: V,
     #[el(span, class = "text-bui-xs text-bui-subtle")]
     #[default(None)]
-    pub detail: Option<String>,
+    pub detail: Option<D>,
 }
 
 #[derive(Element)]
@@ -134,14 +116,14 @@ pub struct StatCard {
     class = "flex flex-col items-center justify-center text-center gap-2 py-12 px-4 \
     rounded-bui-lg border border-dashed border-bui bg-bui-surface-muted"
 )]
-pub struct EmptyState<A: Html = ()> {
+pub struct EmptyState<T: Html, D: Html, A: Html = ()> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
     #[el(p, class = "m-0 text-bui-sm font-medium")]
-    pub title: String,
+    pub title: T,
     #[el(p, class = "m-0 text-bui-xs text-bui-subtle max-w-[28rem]")]
-    pub description: String,
+    pub description: D,
     #[el(div, class = "mt-2 flex flex-wrap items-center justify-center gap-2")]
     pub actions: A,
 }
@@ -149,9 +131,10 @@ pub struct EmptyState<A: Html = ()> {
 #[derive(Element)]
 #[el(
     div,
+    role = "status",
     class = "flex flex-col items-center justify-center gap-2 py-10 px-4 text-bui-xs text-bui-subtle"
 )]
-pub struct LoadingState {
+pub struct LoadingState<L: Html> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -162,7 +145,7 @@ pub struct LoadingState {
     #[default(())]
     pub dot: (),
     #[el(span)]
-    pub label: String,
+    pub label: L,
 }
 
 #[derive(Element)]
@@ -175,48 +158,37 @@ pub struct PagerLinks<H: AttrValue = String> {
 
 #[derive(Element)]
 #[el(
-    div,
+    nav,
+    aria-label = "Pagination",
     class = "flex flex-wrap items-center justify-between gap-3 pt-2 text-bui-xs text-bui-muted"
 )]
-pub struct CursorPager<H: AttrValue = String> {
+pub struct CursorPager<H: AttrValue, S: Html = &'static str> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
     #[el(div, class = "flex items-center gap-3")]
     pub left: PagerLinks<H>,
     #[el(span, class = "font-bui-mono text-bui-subtle")]
-    pub summary: String,
+    pub summary: S,
     #[el(div, class = "flex items-center gap-3")]
     pub right: Option<TextLink<H, &'static str>>,
 }
 
-impl<H: AttrValue> CursorPager<H> {
+impl<H: AttrValue, S: Html> CursorPager<H, S> {
     pub fn links(
         first_href: Option<H>,
         prev_href: Option<H>,
         next_href: Option<H>,
-        summary: impl Into<String>,
+        summary: S,
     ) -> Self {
-        let style = TextLinkStyle {
-            size: TextLinkSize::Sm,
-        };
         Self {
             class: "",
             left: PagerLinks {
-                first: first_href.map(|href| TextLink {
-                    style,
-                    ..TextLink::new(href, "« First")
-                }),
-                prev: prev_href.map(|href| TextLink {
-                    style,
-                    ..TextLink::new(href, "← Previous")
-                }),
+                first: first_href.map(|href| TextLink::new(href, "« First")),
+                prev: prev_href.map(|href| TextLink::new(href, "← Previous")),
             },
-            summary: summary.into(),
-            right: next_href.map(|href| TextLink {
-                style,
-                ..TextLink::new(href, "Next →")
-            }),
+            summary,
+            right: next_href.map(|href| TextLink::new(href, "Next →")),
         }
     }
 }

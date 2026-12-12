@@ -1,5 +1,5 @@
 use bluth::datastar::{Event, IntoAction, On, bind};
-use bluth::{Attrs, ClassTokens, Element, Html, SignalKey};
+use bluth::{Attrs, Element, Html, SignalKey};
 
 #[derive(Element)]
 #[el(
@@ -15,6 +15,9 @@ pub struct CommandPanel<C: Html>(pub C);
 pub struct CommandInput<A: Attrs = ()> {
     #[data]
     pub query: SignalKey<String>,
+    #[data]
+    #[default("Search commands")]
+    pub label: &'static str,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -29,7 +32,7 @@ pub struct CommandInput<A: Attrs = ()> {
     pub attrs: A,
     #[el(
         input,
-        type = "search",
+        type = "search", aria-label = label,
         class = "w-full h-11 [border:0] [background:transparent] text-bui-fg \
             [font-family:inherit] text-bui-sm focus:[outline:none] \
             placeholder:[color:var(--bui-fg-subtle)]",
@@ -73,24 +76,15 @@ pub struct CommandGroup<C: Html> {
     pub items: C,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "flex items-center justify-between gap-2 w-full [border:0] rounded-bui-sm py-2 px-2.5 \
+#[derive(Element)]
+#[el(button, type = "button", class = "flex items-center justify-between gap-2 w-full [border:0] rounded-bui-sm py-2 px-2.5 \
     text-bui-fg [font-family:inherit] text-bui-sm text-left cursor-pointer \
     hover:[outline:none] focus-visible:[outline:none] hover:[background:var(--bui-secondary)] \
-    focus-visible:[background:var(--bui-secondary)]"
-)]
-pub struct CommandItemStyle {
+    focus-visible:[background:var(--bui-secondary)]", aria-pressed = if self.selected { "true" } else { "false" })]
+pub struct CommandItem<C: Html = &'static str, A: Attrs = ()> {
+    #[default]
     #[class(true = "[outline:none] bg-bui-secondary", false = "[background:transparent]")]
     pub selected: bool,
-}
-
-#[derive(Element)]
-#[el(button, type = "button")]
-pub struct CommandItem<C: Html = &'static str, A: Attrs = ()> {
-    #[attr(class)]
-    #[default]
-    pub style: CommandItemStyle,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -104,7 +98,7 @@ pub struct CommandItem<C: Html = &'static str, A: Attrs = ()> {
 impl<C: Html, R: IntoAction> CommandItem<C, On<R>> {
     pub const fn action(action: R, label: C) -> Self {
         Self {
-            style: CommandItemStyle { selected: false },
+            selected: false,
             class: "",
             attrs: On::new(Event::Click, action),
             label,

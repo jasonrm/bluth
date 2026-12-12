@@ -2,7 +2,7 @@ use crate::BorrowedAction;
 use std::fmt;
 use std::time::Duration;
 
-use bluth::datastar::{AttrExpr, Event, IntoAction, On, attr, bind, text};
+use bluth::datastar::{Event, IntoAction, On, attr, bind, text};
 use bluth::{AttrValue, Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
@@ -33,9 +33,6 @@ impl Default for ControlStyle {
         }
     }
 }
-
-pub type InputStyle = ControlStyle;
-pub type SelectStyle = ControlStyle;
 
 /// Text-like controls share binding and validation behavior.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -73,7 +70,7 @@ pub struct TextInput<A: Attrs = ()> {
     pub kind: InputKind,
     #[attr(class)]
     #[default]
-    pub style: InputStyle,
+    pub style: ControlStyle,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -136,25 +133,27 @@ impl SignalExpr for Invalid {
 #[derive(Element)]
 #[el(
     input,
-    type = "number",
+    type = "number", bind(*value),
     class = "placeholder:[color:var(--bui-fg-subtle)]"
 )]
-pub struct NumberInput<A: Attrs = ()> {
+pub struct NumberInput<N: AttrValue, A: Attrs = ()> {
+    #[data]
+    pub value: SignalKey<N>,
     #[attr(min)]
     #[default(None)]
-    pub min: Option<&'static str>,
+    pub min: Option<N>,
     #[attr(max)]
     #[default(None)]
-    pub max: Option<&'static str>,
+    pub max: Option<N>,
     #[attr(step)]
     #[default(None)]
-    pub step: Option<&'static str>,
+    pub step: Option<N>,
     #[attr(placeholder)]
     #[default(None)]
     pub placeholder: Option<&'static str>,
     #[attr(class)]
     #[default]
-    pub style: InputStyle,
+    pub style: ControlStyle,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -166,33 +165,17 @@ pub struct NumberInput<A: Attrs = ()> {
     pub attrs: A,
 }
 
-impl<A: Attrs> NumberInput<A> {
-    pub const fn bound(attrs: A, placeholder: &'static str) -> Self {
-        Self {
-            min: None,
-            max: None,
-            step: None,
-            placeholder: Some(placeholder),
-            style: InputStyle {
-                size: ControlSize::Md,
-                full_width: true,
-            },
-            class: "",
-            disabled: false,
-            attrs,
-        }
-    }
-}
-
 #[derive(Element)]
 #[el(
-    textarea,
+    textarea, bind(*value),
     class = "bui-control bui-focus flex rounded-bui-sm border border-solid \
     border-bui bg-bui-bg text-bui-fg bui-input-transition \
     placeholder:[color:var(--bui-fg-subtle)] disabled:cursor-not-allowed disabled:opacity-50 \
     min-h-[4.75rem] w-full py-2 px-3 text-bui-sm resize-y"
 )]
 pub struct Textarea<A: Attrs = ()> {
+    #[data]
+    pub value: SignalKey<String>,
     #[attr(rows)]
     #[default(3u32)]
     pub rows: u32,
@@ -210,26 +193,11 @@ pub struct Textarea<A: Attrs = ()> {
     pub attrs: A,
 }
 
-impl<A: Attrs> Textarea<A> {
-    pub const fn bound(attrs: A, rows: u32, placeholder: &'static str) -> Self {
-        Self {
-            rows,
-            placeholder: Some(placeholder),
-            class: "",
-            disabled: false,
-            attrs,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Element)]
 #[el(option)]
 pub struct SelectOption<V: AttrValue, L: Html> {
     #[attr(value)]
     pub value: V,
-    #[attr(selected)]
-    #[default(false)]
-    pub selected: bool,
     #[attr(disabled)]
     #[default(false)]
     pub disabled: bool,
@@ -238,8 +206,10 @@ pub struct SelectOption<V: AttrValue, L: Html> {
 }
 
 #[derive(Element)]
-#[el(select, class = "bui-select")]
+#[el(select, bind(*value), class = "bui-select")]
 pub struct Select<O: Html, A: Attrs = ()> {
+    #[data]
+    pub value: SignalKey<String>,
     #[attr(id)]
     #[default(None)]
     pub id: Option<&'static str>,
@@ -248,7 +218,7 @@ pub struct Select<O: Html, A: Attrs = ()> {
     pub name: Option<&'static str>,
     #[attr(class)]
     #[default]
-    pub style: SelectStyle,
+    pub style: ControlStyle,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -260,23 +230,6 @@ pub struct Select<O: Html, A: Attrs = ()> {
     pub attrs: A,
     #[el]
     pub options: O,
-}
-
-impl<O: Html, A: Attrs> Select<O, A> {
-    pub const fn bound(attrs: A, options: O) -> Self {
-        Self {
-            id: None,
-            name: None,
-            style: SelectStyle {
-                size: ControlSize::Md,
-                full_width: true,
-            },
-            class: "",
-            disabled: false,
-            attrs,
-            options,
-        }
-    }
 }
 
 #[derive(Element)]
@@ -335,129 +288,50 @@ pub struct SubPanel<C: Html> {
 }
 
 #[derive(Element)]
-#[el(div, class = "flex items-center gap-2.5 h-9")]
-pub struct SliderInput<S: Attrs, N: Attrs> {
+#[el(div, class = "flex flex-wrap items-center gap-x-2.5 gap-y-1.5")]
+pub struct SliderInput {
+    #[el(span, class = "w-full text-bui-xs font-medium text-bui-muted")]
+    pub label: &'static str,
+    #[data]
+    pub value: SignalKey<i64>,
+    #[data]
+    pub min: i64,
+    #[data]
+    pub max: i64,
+    /// Optionally restrict the range thumb without restricting typed numbers.
+    #[data]
+    #[default(None)]
+    pub slider_max: Option<i64>,
+    #[data]
+    #[default(1)]
+    pub step: i64,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(input, type = "range", min = min, max = slider_max, step = step, class = "flex-auto min-w-0 \
-        [accent-color:var(--bui-primary)] h-1.5 rounded-full bg-bui-border cursor-pointer", slider_attrs)]
-    #[default(())]
+    #[el(input, type = "range", min = min, max = slider_max.unwrap_or(*max), step = step,
+        aria-label = self.label, class = "flex-auto min-w-0 [accent-color:var(--bui-primary)] \
+        h-1.5 rounded-full bg-bui-border cursor-pointer",
+        bluth::datastar::effect(RangeValue(*value)), On::new(Event::Input, RangeValue(*value)))]
     pub slider: (),
-    #[data]
-    pub min: &'static str,
-    #[data]
-    pub slider_max: &'static str,
-    #[data]
-    pub step: &'static str,
-    #[data]
-    pub slider_attrs: S,
-    #[el]
-    pub number: NumberInput<N>,
+    #[el(input, type = "number", min = min, max = max, step = step,
+        aria-label = self.label, bind(*value),
+        class = ControlStyle { size: ControlSize::Md, full_width: false },
+        class = "bui-slider-number shrink-0 text-center font-bui-mono [font-variant-numeric:tabular-nums]")]
+    pub number: (),
 }
 
-impl<A: Attrs + Clone> SliderInput<A, A> {
-    pub fn bound(min: &'static str, max: &'static str, step: &'static str, attrs: A) -> Self {
-        Self {
-            class: "",
-            slider: (),
-            min,
-            slider_max: max,
-            step,
-            slider_attrs: attrs.clone(),
-            number: NumberInput {
-                min: Some(min),
-                max: Some(max),
-                step: Some(step),
-                placeholder: None,
-                style: InputStyle {
-                    size: ControlSize::Md,
-                    full_width: false,
-                },
-                class: "bui-slider-number shrink-0 text-center font-bui-mono [font-variant-numeric:tabular-nums]",
-                disabled: false,
-                attrs,
-            },
-        }
-    }
-}
+struct RangeValue(SignalKey<i64>);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ClampExpr {
-    pub signal: &'static str,
-    pub min: &'static str,
-    pub max: &'static str,
-}
-
-impl SignalExpr for ClampExpr {
+// Set the property rather than its default attribute: the browser clamps
+// the thumb even after it has been dragged, without changing the typed value.
+impl SignalExpr for RangeValue {
     fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Math.min({max}, Math.max({min}, Number(${sig}) || {min}))",
-            max = self.max,
-            min = self.min,
-            sig = self.signal,
-        )
+        write!(f, "el.value = ${}", self.0.name)
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AssignInputValue {
-    pub signal: &'static str,
-}
-
-impl bluth::datastar::IntoAction for AssignInputValue {
+impl IntoAction for RangeValue {
     fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "${} = el.value", self.signal)
-    }
-}
-
-pub type ClampedSliderInput<N> = SliderInput<(AttrExpr<ClampExpr>, On<AssignInputValue>), N>;
-
-impl<N: Attrs> ClampedSliderInput<N> {
-    pub const fn clamped<T>(
-        min: &'static str,
-        slider_max: &'static str,
-        input_max: &'static str,
-        step: &'static str,
-        signal: SignalKey<T>,
-        number_attrs: N,
-    ) -> Self {
-        Self {
-            class: "",
-            slider: (),
-            min,
-            slider_max,
-            step,
-            slider_attrs: (
-                attr(
-                    "value",
-                    ClampExpr {
-                        signal: signal.name,
-                        min,
-                        max: slider_max,
-                    },
-                ),
-                On::new(
-                    Event::Input,
-                    AssignInputValue {
-                        signal: signal.name,
-                    },
-                ),
-            ),
-            number: NumberInput {
-                min: Some(min),
-                max: Some(input_max),
-                step: Some(step),
-                placeholder: None,
-                style: InputStyle {
-                    size: ControlSize::Md,
-                    full_width: false,
-                },
-                class: "bui-slider-number shrink-0 text-center font-bui-mono [font-variant-numeric:tabular-nums]",
-                disabled: false,
-                attrs: number_attrs,
-            },
-        }
+        write!(f, "${} = el.valueAsNumber", self.0.name)
     }
 }

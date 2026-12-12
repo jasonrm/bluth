@@ -18,6 +18,11 @@ test("a popover owns its trigger, dismissal and focus", async ({ page }) => {
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await page.getByRole("heading", { name: "Notification settings" }).click();
   await expect(toggle).toBeHidden();
+  await trigger.click();
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await expect(toggle).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
 });
 
 test("a pending request retains focus and ignores repeated activation", async ({ page }) => {
@@ -40,6 +45,18 @@ test("a pending request retains focus and ignores repeated activation", async ({
   await expect(review).toBeEnabled();
   await expect(review).toHaveAttribute("aria-busy", "false");
   expect(requests).toBe(1);
+});
+
+test("a slider and its numeric input share one signal with separate limits", async ({ page }) => {
+  await page.goto("/ui");
+  const range = page.getByRole("slider", { name: "Days between emails" });
+  const number = page.getByRole("spinbutton", { name: "Days between emails" });
+  await expect(range).toHaveValue("7");
+  await range.press("ArrowRight");
+  await expect(number).toHaveValue("8");
+  await number.fill("25");
+  await expect(range).toHaveValue("14");
+  await expect(number).toHaveValue("25");
 });
 
 test("server validation and repeated native dialog patches", async ({ page }) => {

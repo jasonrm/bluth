@@ -1,4 +1,4 @@
-use bluth::datastar::{Target, bind};
+use bluth::datastar::Target;
 use bluth::testing::SseTranscript;
 use bluth::{Route, Signals};
 
@@ -19,7 +19,7 @@ struct ItemsUrl {
 struct FormSignals {
     query: String,
     error: String,
-    batch: String,
+    batch: i64,
     raw_mode: bool,
     enabled: bool,
 }
@@ -107,8 +107,10 @@ fn buttons_links_and_typed_switch_render_cleanly() {
     ));
 
     let link = TextLink::new(ItemsUrl { page: Some(2) }, "Next").to_string();
-    assert!(link.starts_with(r#"<a href="/items?page=2" class="inline-flex "#));
-    assert!(link.ends_with(r#"text-bui-xs">Next</a>"#));
+    assert!(link.contains(r#"href="/items?page=2""#));
+    assert!(link.contains(r#"class="inline-flex "#));
+    assert!(link.contains("text-bui-xs"));
+    assert!(link.ends_with(">Next</a>"));
 }
 
 #[test]
@@ -125,18 +127,14 @@ fn form_controls_sliders_and_fields_render_with_datastar_bindings() {
         field.contains(r#"<span class="m-0 text-bui-xs text-bui-subtle">Type a filter</span>"#)
     );
 
-    let slider = ClampedSliderInput::clamped(
-        "1",
-        "64",
-        "1000",
-        "1",
-        FormSignals::BATCH,
-        bind(FormSignals::BATCH),
-    )
+    let slider = SliderInput {
+        slider_max: Some(64),
+        ..SliderInput::new("Batch", FormSignals::BATCH, 1, 1000)
+    }
     .to_string();
     assert!(slider.contains(r#"type="range" min="1" max="64" step="1""#));
-    assert!(slider.contains(r#"data-attr:value="Math.min(64, Math.max(1, Number($batch) || 1))""#));
-    assert!(slider.contains(r#"data-on:input="$batch = el.value""#));
+    assert!(slider.contains(r#"data-effect="el.value = $batch""#));
+    assert!(slider.contains(r#"data-on:input="$batch = el.valueAsNumber""#));
     assert!(slider.contains(r#"type="number""#));
     assert!(slider.contains(r#"min="1" max="1000" step="1""#));
     assert!(slider.contains(r#"bui-slider-number"#));
@@ -148,17 +146,17 @@ fn form_controls_sliders_and_fields_render_with_datastar_bindings() {
 
 #[test]
 fn surfaces_tables_pagers_notices_and_modal_host_render_cleanly() {
-    const NOTICE: Target = Target::new("global-notice");
+    let notice = NoticeSlot::new(Target::new("global-notice"));
 
     let card = Card::new((
         CardHeader::new(
             (CardTitle("Jobs"), CardDescription("Live queue")),
             Badge::new("3"),
         ),
-        CardContent::new(DataTable::new(TableInner {
-            head: (Th("ID"), Th("Status")),
-            body: Td::new("#1"),
-        })),
+        CardContent::new(DataTable::new(
+            (Th("ID"), Th("Status")),
+            Row((Td::new("#1"), Td::new("Ready"))),
+        )),
         CardFooter::new(CursorPager::links(
             Some(ItemsUrl { page: None }),
             Some(ItemsUrl { page: Some(1) }),
@@ -171,8 +169,13 @@ fn surfaces_tables_pagers_notices_and_modal_host_render_cleanly() {
     assert!(card.contains(r#"class="w-full overflow-x-auto"#));
     assert!(card.contains(r#"href="/items?page=3""#));
 
-    let notice_sse =
-        NoticeSlot::patch(NOTICE, AlertVariant::Success, "Saved", "All changes saved.").to_string();
+    let notice_sse = notice
+        .patch(Some(Alert {
+            variant: AlertVariant::Success,
+            title: Some("Saved"),
+            ..Alert::new("All changes saved.")
+        }))
+        .to_string();
     let transcript: SseTranscript = notice_sse.parse().expect("parse notice");
     let html = &transcript.patches()[0].elements;
     assert!(html.contains(r#"id="global-notice""#));
@@ -193,7 +196,7 @@ fn surfaces_tables_pagers_notices_and_modal_host_render_cleanly() {
 
 #[test]
 fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
-    const TOAST: Target = Target::new("app-toast");
+    let toast = ToastSlot::new(Target::new("app-toast"));
     let sheet = Sheet::new((
         SheetHeader::new(CardTitle("Task #42"), Button::new("Close")),
         SheetBody::new("Details"),
@@ -212,9 +215,7 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
             MenuItem::action(CloseModalUrl, "Rename"),
             MenuSeparator,
             MenuItem {
-                style: MenuItemStyle {
-                    variant: MenuItemVariant::Destructive,
-                },
+                variant: MenuItemVariant::Destructive,
                 ..MenuItem::new("Delete")
             },
         )),
@@ -235,7 +236,7 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
             heading: "Tasks",
             items: (
                 CommandItem {
-                    style: CommandItemStyle { selected: true },
+                    selected: true,
                     ..CommandItem::action(CloseModalUrl, "Fix CSP")
                 },
                 CommandEmpty("No results"),
@@ -252,19 +253,21 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
     assert!(disclosure.contains(r#"class="rounded-bui-md border"#));
     assert!(disclosure.contains(r#"bui-pulse h-3.5 w-full"#));
 
-    let toast_sse = ToastSlot::patch(
-        TOAST,
-        AlertVariant::Success,
-        Some("Saved"),
-        "Policy updated.",
-    )
-    .to_string();
+    let toast_sse = toast
+        .patch(Some(Toast {
+            variant: AlertVariant::Success,
+            ..Toast::new(ToastContent {
+                title: Some("Saved"),
+                message: "Policy updated.",
+            })
+        }))
+        .to_string();
     let transcript: SseTranscript = toast_sse.parse().expect("parse toast");
     let html = &transcript.patches()[0].elements;
     assert!(html.contains(r#"id="app-toast""#));
     assert!(html.contains(r#"bg-bui-success-bg border-bui-success text-bui-success-fg"#));
     assert!(html.contains("Policy updated."));
-    assert!(ToastSlot::clear(TOAST)
+    assert!(ToastSlot::<&str>::new(Target::new("app-toast")).patch(None)
         .to_string()
         .contains(r#"<div id="app-toast" class="fixed bottom-5 left-1/2 [transform:translateX(-50%)] [z-index:70] [max-width:min(32rem,calc(100vw_-_2rem))] pointer-events-none empty:hidden"></div>"#));
 }
@@ -293,13 +296,59 @@ fn validation_owns_the_binding_error_relationship_and_timing() {
         assert!(input.contains(attr), "missing {attr} in {input}");
     }
     let label = String::from("Account");
-    let select = Select::new((
-        SelectOption::new(1u32, label.as_str()),
-        SelectOption::new(2u32, "Team"),
-    ));
+    let select = Select::new(
+        FormSignals::QUERY,
+        (
+            SelectOption::new(1u32, label.as_str()),
+            SelectOption::new(2u32, "Team"),
+        ),
+    );
     assert!(
         select
             .to_string()
             .contains(r#"<option value="1">Account</option>"#)
+    );
+}
+
+#[test]
+fn native_state_and_borrowed_content_do_not_need_style_objects() {
+    let title = String::from("Account");
+    let tab = TabLink {
+        active: true,
+        ..TabLink::new(ItemsUrl { page: None }, title.as_str())
+    }
+    .to_string();
+    assert!(tab.contains(r#"aria-current="page""#));
+    assert!(tab.contains("bg-bui-secondary"));
+    assert!(
+        !SidebarLink::new("/", "Home")
+            .to_string()
+            .contains("aria-current")
+    );
+    assert!(
+        LoadingState::new(title.as_str())
+            .to_string()
+            .contains(r#"role="status""#)
+    );
+    let badge = Badge {
+        mono: true,
+        ..Badge::new(title.as_str())
+    };
+    let card = Card {
+        clip: true,
+        ..Card::new(badge)
+    }
+    .to_string();
+    assert!(card.contains("overflow-hidden"));
+    assert!(card.contains("font-bui-mono"));
+    let number = NumberInput {
+        min: Some(1),
+        ..NumberInput::new(FormSignals::BATCH)
+    };
+    assert!(number.to_string().contains(r#"data-bind="batch""#));
+    assert!(
+        Textarea::new(FormSignals::QUERY)
+            .to_string()
+            .contains(r#"data-bind="query""#)
     );
 }

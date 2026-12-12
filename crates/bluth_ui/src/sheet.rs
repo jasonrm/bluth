@@ -22,22 +22,19 @@ pub enum SheetSize {
     Full,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "relative h-full max-w-[100vw] flex flex-col bg-bui-surface-solid text-bui-fg \
+#[derive(Element)]
+#[el(
+    div,
+    class = "relative h-full max-w-[100vw] flex flex-col bg-bui-surface-solid text-bui-fg \
     [box-shadow:0_24px_64px_rgba(0,0,0,0.55)] overflow-hidden"
 )]
-pub struct SheetStyle {
-    pub side: SheetSide,
-    pub size: SheetSize,
-}
-
-#[derive(Element)]
-#[el(div)]
 pub struct Sheet<C: Html> {
     #[attr(class)]
     #[default]
-    pub style: SheetStyle,
+    pub side: SheetSide,
+    #[attr(class)]
+    #[default]
+    pub size: SheetSize,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,

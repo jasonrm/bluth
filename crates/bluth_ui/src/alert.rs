@@ -16,18 +16,16 @@ pub enum AlertVariant {
     Destructive,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("flex flex-col gap-1 rounded-bui-md border border-solid py-3 px-4 text-bui-sm")]
-pub struct AlertStyle {
-    pub variant: AlertVariant,
-}
-
 #[derive(Element)]
-#[el(div, role = "status")]
+#[el(
+    div,
+    role = "status",
+    class = "flex flex-col gap-1 rounded-bui-md border border-solid py-3 px-4 text-bui-sm"
+)]
 pub struct Alert<C: Html = String> {
     #[attr(class)]
     #[default]
-    pub style: AlertStyle,
+    pub variant: AlertVariant,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -45,7 +43,7 @@ pub struct Alert<C: Html = String> {
 #[el(div, target, class = "empty:hidden")]
 pub struct NoticeSlot<C: Html = String> {
     #[data]
-    pub target: Target,
+    pub target: Target<NoticeSlot<C>>,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -54,30 +52,8 @@ pub struct NoticeSlot<C: Html = String> {
     pub alert: Option<Alert<C>>,
 }
 
-impl NoticeSlot<String> {
-    pub fn patch(
-        target: Target,
-        variant: AlertVariant,
-        title: &'static str,
-        message: impl Into<String>,
-    ) -> PatchElements<Self> {
-        PatchElements::new(Self {
-            target,
-            class: "",
-            alert: Some(Alert {
-                style: AlertStyle { variant },
-                class: "",
-                title: Some(title),
-                message: message.into(),
-            }),
-        })
-    }
-
-    pub const fn clear(target: Target) -> PatchElements<Self> {
-        PatchElements::new(Self {
-            target,
-            class: "",
-            alert: None,
-        })
+impl<C: Html> NoticeSlot<C> {
+    pub fn patch(self, alert: Option<Alert<C>>) -> PatchElements<Self> {
+        PatchElements::new(Self { alert, ..self })
     }
 }

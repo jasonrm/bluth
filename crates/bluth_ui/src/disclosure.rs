@@ -38,18 +38,12 @@ pub enum SkeletonShape {
     Circle,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bg-bui-secondary bui-pulse")]
-pub struct SkeletonStyle {
-    pub shape: SkeletonShape,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Element)]
-#[el(div, aria-hidden = "true")]
+#[el(div, aria-hidden = "true", class = "bg-bui-secondary bui-pulse")]
 pub struct Skeleton {
     #[attr(class)]
     #[default]
-    pub style: SkeletonStyle,
+    pub shape: SkeletonShape,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,

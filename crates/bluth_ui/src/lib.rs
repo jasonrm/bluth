@@ -1,3 +1,34 @@
+//! Typed controls for server-rendered Bluth applications.
+//!
+//! Supply typed keys from the surrounding component's signals. The application
+//! owns state and validation policy; controls own DOM relationships and actions.
+//!
+//! ```
+//! use bluth::{Route, Signals};
+//! use bluth_ui::{Card, CardContent, InputKind, Popover, Switch, ValidatedField};
+//!
+//! #[derive(Default, Signals)]
+//! struct Preferences {
+//!     email: String,
+//!     error: String,
+//!     options: bool,
+//!     enabled: bool,
+//! }
+//!
+//! #[derive(Route)]
+//! #[route(POST "/validate")]
+//! struct ValidateUrl;
+//!
+//! let email = ValidatedField {
+//!     kind: InputKind::Email,
+//!     ..ValidatedField::new("Email", Preferences::EMAIL, Preferences::ERROR, ValidateUrl)
+//! };
+//! let options = Popover::new(Preferences::OPTIONS, "Options",
+//!     Switch::new(Preferences::ENABLED, "Notifications"));
+//! let card = Card::new(CardContent::new((email, options)));
+//! assert!(card.to_string().contains("data-bind=\"email\""));
+//! ```
+
 use bluth::datastar::IntoAction;
 
 struct BorrowedAction<'a, A>(&'a A);
@@ -25,32 +56,29 @@ pub mod toast;
 /// Preflight-free component utilities and theme tokens, generated at build time.
 pub const STYLESHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/assets/styles.css"));
 
-pub use alert::{Alert, AlertStyle, AlertVariant, NoticeSlot};
-pub use badge::{Badge, BadgeStyle, BadgeVariant};
+pub use alert::{Alert, AlertVariant, NoticeSlot};
+pub use badge::{Badge, BadgeVariant};
 pub use button::{
     AriaBool, Button, ButtonLink, ButtonSize, ButtonVariant, Pending, SubmitButton, Switch,
-    TextLink, TextLinkSize, TextLinkStyle,
+    TextLink, TextLinkSize,
 };
-pub use card::{Card, CardContent, CardDescription, CardFooter, CardHeader, CardStyle, CardTitle};
+pub use card::{Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle};
 pub use command::{
-    CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandItemStyle, CommandList,
-    CommandPanel,
+    CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPanel,
 };
-pub use disclosure::{Collapsible, Skeleton, SkeletonShape, SkeletonStyle};
+pub use disclosure::{Collapsible, Skeleton, SkeletonShape};
 pub use form::{
-    AssignInputValue, CheckboxField, ClampExpr, ClampedSliderInput, ControlSize, ControlStyle,
-    Field, FieldHint, InputKind, InputStyle, NumberInput, Select, SelectOption, SelectStyle,
-    SliderInput, SubPanel, TextInput, Textarea, ValidatedField,
+    CheckboxField, ControlSize, ControlStyle, Field, FieldHint, InputKind, NumberInput, Select,
+    SelectOption, SliderInput, SubPanel, TextInput, Textarea, ValidatedField,
 };
 pub use modal::{Dialog, Modal, ModalBody, ModalFooter, ModalHeader};
 pub use nav::{
     CursorPager, EmptyState, LoadingState, PageHeader, PageHeading, PagerLinks, Separator,
-    SidebarGroup, SidebarLink, SidebarLinkStyle, StatCard, TabBar, TabLink, TabLinkStyle,
+    SidebarGroup, SidebarLink, StatCard, TabBar, TabLink,
 };
 pub use popover::{
-    DropdownMenu, MenuItem, MenuItemStyle, MenuItemVariant, MenuLabel, MenuSeparator, Popover,
-    PopoverAlign, PopoverPanelStyle,
+    DropdownMenu, MenuItem, MenuItemVariant, MenuLabel, MenuSeparator, Popover, PopoverAlign,
 };
-pub use sheet::{Sheet, SheetBody, SheetFooter, SheetHeader, SheetSide, SheetSize, SheetStyle};
-pub use table::{DataTable, TableInner, Td, Th};
-pub use toast::{Toast, ToastContent, ToastSlot, ToastStyle};
+pub use sheet::{Sheet, SheetBody, SheetFooter, SheetHeader, SheetSide, SheetSize};
+pub use table::{DataTable, Row, TableInner, Td, Th};
+pub use toast::{Toast, ToastContent, ToastSlot};
