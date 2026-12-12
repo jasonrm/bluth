@@ -6,9 +6,12 @@ use std::fmt;
 /// The contents of a confirmation form. The safe action gets initial focus;
 /// only the submit button triggers the enclosing form's action.
 #[derive(Element)]
-#[el(div, class = "flex flex-col gap-4 p-5")]
+#[el(
+    div,
+    class = "bui-confirmation flex flex-wrap justify-end gap-2 bui-inset py-5"
+)]
 pub struct Confirmation<C: Html, D: IntoAction> {
-    #[el]
+    #[el(div, class = "w-full mb-2 [overflow-wrap:anywhere]")]
     pub message: C,
     #[data]
     pub dismiss: D,
@@ -98,16 +101,16 @@ impl<C: Html, R: IntoAction> Dialog<C, R> {
 #[derive(Element)]
 #[el(
     div,
-    class = "m-auto w-[calc(100%_-_2rem)] max-w-[48rem] max-h-[86vh] flex flex-col rounded-bui-lg border \
+    class = "bui-modal box-border m-auto w-[calc(100%_-_2rem)] max-w-[48rem] max-h-[calc(100dvh_-_2rem)] flex flex-col rounded-bui-lg border \
         border-solid border-bui bg-bui-surface-solid text-bui-fg \
-        [box-shadow:0_24px_64px_rgba(0,0,0,0.7)] overflow-hidden"
+        [box-shadow:0_24px_64px_rgba(0,0,0,0.7)] overflow-y-auto"
 )]
 pub struct Modal<C: Html>(pub C);
 
 #[derive(Element)]
 #[el(
     div,
-    class = "flex flex-wrap items-center justify-between gap-3 py-3.5 px-5 bui-border-b"
+    class = "flex flex-wrap items-center justify-between gap-2 py-4 bui-inset shrink-0 bui-border-b"
 )]
 pub struct ModalHeader<L: Html, R: Html = ()> {
     #[el]
@@ -117,7 +120,7 @@ pub struct ModalHeader<L: Html, R: Html = ()> {
 }
 
 #[derive(Element)]
-#[el(div, class = "py-4 px-5 overflow-y-auto flex-auto")]
+#[el(div, class = "py-4 bui-inset overflow-y-auto flex-auto")]
 pub struct ModalBody<C: Html> {
     #[attr(class)]
     #[default("")]
@@ -129,7 +132,7 @@ pub struct ModalBody<C: Html> {
 #[derive(Element)]
 #[el(
     div,
-    class = "flex items-center justify-between gap-3 py-3 px-5 bui-border-t bg-bui-surface-muted"
+    class = "flex flex-wrap items-center justify-end gap-2 py-3 bui-inset shrink-0 bui-border-t bg-bui-surface-muted"
 )]
 pub struct ModalFooter<C: Html> {
     #[attr(class)]

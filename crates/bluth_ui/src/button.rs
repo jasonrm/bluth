@@ -27,21 +27,21 @@ pub enum ButtonVariant {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum ButtonSize {
-    #[class("h-7 py-0 px-2 text-bui-xs gap-1")]
+    #[class("bui-xs py-1 px-2 text-bui-xs gap-1")]
     Xs,
-    #[class("h-8 py-0 px-2.5 text-bui-xs gap-1.5")]
+    #[class("bui-sm py-1 px-2.5 text-bui-xs gap-1.5")]
     Sm,
     #[default]
-    #[class("h-9 py-0 px-3.5 text-bui-sm gap-2")]
+    #[class("bui-md py-1 px-3.5 text-bui-sm gap-2")]
     Md,
-    #[class("h-10 py-0 px-5 text-bui-sm gap-2")]
+    #[class("bui-lg py-1 px-5 text-bui-sm gap-2")]
     Lg,
-    #[class("h-8 w-8 p-0")]
+    #[class("bui-sm [width:max(var(--bui-height-sm),var(--bui-touch,0px))] p-0")]
     Icon,
 }
 
 impl ButtonVariant {
-    pub(crate) const BASE: &'static str = "bui-control inline-flex items-center justify-center whitespace-nowrap rounded-bui-sm \
+    pub(crate) const BASE: &'static str = "bui-control inline-flex items-center justify-center whitespace-normal text-center [overflow-wrap:anywhere] rounded-bui-sm \
     border border-solid font-medium no-underline select-none bui-button-transition bui-focus cursor-pointer disabled:opacity-50 disabled:pointer-events-none";
 }
 
@@ -223,7 +223,7 @@ impl fmt::Display for AriaBool {
     attr("aria-checked", AriaBool(*key)),
     On::new(Event::Click, Toggle(*key)),
     class = "bui-switch bui-focus bui-control inline-flex \
-    items-center gap-1.5 min-h-7 p-0 [border:0] [background:transparent] text-bui-muted \
+    items-center gap-1.5 bui-xs p-0 [border:0] [background:transparent] text-bui-muted \
     text-bui-xs cursor-pointer"
 )]
 pub struct Switch<C: Html = &'static str> {

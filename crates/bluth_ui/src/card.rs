@@ -22,7 +22,7 @@ pub struct Card<B: Html, A: Attrs = ()> {
 #[derive(Element)]
 #[el(
     div,
-    class = "flex flex-wrap items-center justify-between gap-2 py-4 px-5 bui-border-b"
+    class = "flex flex-wrap items-center justify-between gap-2 py-4 bui-inset bui-border-b"
 )]
 pub struct CardHeader<L: Html, R: Html = ()> {
     #[attr(class)]
@@ -30,7 +30,7 @@ pub struct CardHeader<L: Html, R: Html = ()> {
     pub class: &'static str,
     #[el(div, class = "flex flex-col gap-0.5 min-w-0")]
     pub title: L,
-    #[el(div, class = "flex flex-wrap items-center gap-2")]
+    #[el(div, class = "min-w-0 ml-auto flex flex-wrap items-center gap-2")]
     pub actions: R,
 }
 
@@ -43,7 +43,7 @@ pub struct CardTitle<C: Html = &'static str>(pub C);
 pub struct CardDescription<C: Html = &'static str>(pub C);
 
 #[derive(Element)]
-#[el(div, class = "p-5 flex flex-col gap-4")]
+#[el(div, class = "py-4 bui-inset flex flex-col bui-stack")]
 pub struct CardContent<C: Html> {
     #[attr(class)]
     #[default("")]
@@ -55,7 +55,7 @@ pub struct CardContent<C: Html> {
 #[derive(Element)]
 #[el(
     div,
-    class = "flex flex-wrap items-center justify-between gap-2 py-3.5 px-5 bui-border-t \
+    class = "flex flex-wrap items-center justify-between gap-2 py-3 bui-inset bui-border-t \
     bg-bui-surface-muted [border-bottom-left-radius:var(--bui-radius-lg)] \
     [border-bottom-right-radius:var(--bui-radius-lg)]"
 )]

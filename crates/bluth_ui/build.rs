@@ -12,6 +12,8 @@ mod disclosure;
 mod form;
 #[path = "src/modal/style.rs"]
 mod modal;
+#[path = "src/popover/style.rs"]
+mod popover;
 #[path = "src/table/style.rs"]
 mod table;
 #[path = "build/theme.rs"]
@@ -30,6 +32,7 @@ fn main() {
             form::RULES.into(),
             disclosure::RULES.into(),
             modal::RULES.into(),
+            popover::RULES.into(),
             table::RULES.into(),
         ],
         ..AssetBuild::default()

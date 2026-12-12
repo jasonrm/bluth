@@ -7,10 +7,10 @@ use bluth::{AttrValue, Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey}
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum ControlSize {
-    #[class("h-8 py-1 px-2.5 text-bui-xs")]
+    #[class("bui-sm py-1 px-2.5 text-bui-xs")]
     Sm,
     #[default]
-    #[class("h-9 py-1 px-3 text-bui-sm")]
+    #[class("bui-md py-1 px-3 text-bui-sm")]
     Md,
 }
 
@@ -288,7 +288,7 @@ pub struct Select<O: Html, A: Attrs = ()> {
 #[derive(Element)]
 #[el(
     label,
-    class = "bui-checkbox inline-flex items-center gap-2 text-bui-xs text-bui-muted \
+    class = "bui-checkbox bui-xs inline-flex items-center gap-2 text-bui-xs text-bui-muted \
     cursor-pointer select-none"
 )]
 pub struct CheckboxField<L: Html> {
@@ -341,7 +341,7 @@ pub struct SubPanel<C: Html> {
 }
 
 #[derive(Element)]
-#[el(div, class = "flex flex-wrap items-center gap-x-2.5 gap-y-1.5")]
+#[el(div, class = "flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0")]
 pub struct SliderInput {
     #[el(span, class = "w-full text-bui-xs font-medium text-bui-muted")]
     pub label: &'static str,
@@ -363,7 +363,7 @@ pub struct SliderInput {
     pub class: &'static str,
     #[el(input, type = "range", min = min, max = slider_max.unwrap_or(*max), step = step,
         aria-label = self.label, class = "flex-auto min-w-0 [accent-color:var(--bui-primary)] \
-        h-6 bui-focus cursor-pointer",
+        h-6 [min-height:var(--bui-touch,0px)] bui-focus cursor-pointer",
         bluth::datastar::effect(RangeValue(*value)), On::new(Event::Input, RangeValue(*value)))]
     pub slider: (),
     #[el(input, type = "number", min = min, max = max, step = step,

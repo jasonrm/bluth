@@ -29,7 +29,7 @@ pub enum PopoverAlign {
 /// A disclosure button and a panel. Supply a unique boolean key per instance.
 /// The trigger is the button's content, not another interactive element.
 #[derive(Element)]
-#[el(div, class = "relative inline-flex",
+#[el(div, class = "bui-popover relative inline-flex",
     On { outside: true, ..On::new(Event::Click, Assign(*open, false)) },
     On { outside: true, ..On::new(Event::Custom("focusin"), Assign(*open, false)) },
     On::new(Event::Keydown, EscapeClose(*open))
@@ -56,7 +56,7 @@ pub struct Popover<T: Html, P: Html> {
     #[data]
     #[default("")]
     pub panel_class: &'static str,
-    #[el(div, id = open.name, class = "absolute [top:calc(100%_+_0.375rem)] [z-index:45] min-w-[12rem] rounded-bui-md border \
+    #[el(div, id = open.name, class = "bui-panel box-border overflow-auto absolute [top:calc(100%_+_0.375rem)] [z-index:45] min-w-[12rem] rounded-bui-md border \
     border-solid border-bui bg-bui-surface-solid text-bui-fg \
     [box-shadow:0_12px_32px_rgba(0,0,0,0.38)] p-1.5", class = align, class = panel_class, style = "display:none", show(*open))]
     pub panel: P,
@@ -88,7 +88,7 @@ pub enum MenuItemVariant {
 #[el(
     button,
     type = "button",
-    class = "flex items-center gap-2 w-full [border:0] rounded-bui-sm py-[0.4375rem] px-2 \
+    class = "bui-sm flex items-center gap-2 w-full [border:0] rounded-bui-sm py-[0.4375rem] px-2 \
     [background:transparent] [font-family:inherit] text-bui-compact font-medium text-left \
     cursor-pointer disabled:opacity-50 disabled:pointer-events-none bui-color-transition bui-focus"
 )]

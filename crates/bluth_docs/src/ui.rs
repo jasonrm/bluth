@@ -49,13 +49,20 @@ struct Settings<C: bluth::Html> {
 }
 
 #[derive(Element)]
+#[el(div, class = "flex flex-col gap-2 [overflow-wrap:anywhere]")]
+struct Summary {
+    #[el]
+    title: CardTitle,
+    #[el(p, class = "m-0")]
+    address: String,
+    #[el(p, class = "m-0 text-bui-sm text-bui-muted")]
+    delivery: String,
+}
+
+#[derive(Element)]
 struct Review {
     #[el]
-    title: ModalBody<CardTitle>,
-    #[el(p, class = "px-5 pb-4")]
-    address: String,
-    #[el(p, class = "px-5 pb-4")]
-    delivery: String,
+    body: ModalBody<Summary>,
     #[el]
     actions: ModalFooter<Button<&'static str, bluth::datastar::On<CloseUrl>>>,
 }
@@ -135,13 +142,15 @@ async fn review(Signal(settings): Signal<Preferences>) -> axum::response::Respon
     if error.is_empty() {
         Review::DIALOG
             .patch(Some(Modal(Review {
-                title: ModalBody::new(CardTitle("Review settings")),
-                address: settings.email,
-                delivery: if settings.notifications {
-                    format!("Email interval: {} days", settings.days)
-                } else {
-                    "Email notifications are off".to_owned()
-                },
+                body: ModalBody::new(Summary {
+                    title: CardTitle("Review settings"),
+                    address: settings.email,
+                    delivery: if settings.notifications {
+                        format!("Email interval: {} days", settings.days)
+                    } else {
+                        "Email notifications are off".to_owned()
+                    },
+                }),
                 actions: ModalFooter::new(Button::action(CloseUrl, "Close")),
             })))
             .into_response()

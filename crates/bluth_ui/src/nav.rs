@@ -113,7 +113,7 @@ pub struct StatCard<L: Html, V: Html, D: Html = &'static str> {
 #[derive(Element)]
 #[el(
     div,
-    class = "flex flex-col items-center justify-center text-center gap-2 py-12 px-4 \
+    class = "flex flex-col items-center justify-center text-center gap-2 py-10 bui-inset \
     rounded-bui-lg border border-dashed border-bui bg-bui-surface-muted"
 )]
 pub struct EmptyState<T: Html, D: Html, A: Html = ()> {
@@ -132,7 +132,7 @@ pub struct EmptyState<T: Html, D: Html, A: Html = ()> {
 #[el(
     div,
     role = "status",
-    class = "flex flex-col items-center justify-center gap-2 py-10 px-4 text-bui-xs text-bui-subtle"
+    class = "flex flex-col items-center justify-center text-center gap-2 py-10 bui-inset text-bui-xs text-bui-subtle"
 )]
 pub struct LoadingState<L: Html> {
     #[attr(class)]

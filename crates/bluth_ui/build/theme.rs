@@ -34,11 +34,24 @@ pub const TOKENS: &str = r#"
   --bui-danger-border: rgba(127, 29, 29, 0.75);
   --bui-danger-fg: #fecaca;
   --bui-danger-contrast: #ffffff;
+  --bui-height-xs: 1.75rem;
+  --bui-height-sm: 2rem;
+  --bui-height-md: 2.25rem;
+  --bui-height-lg: 2.5rem;
+  --bui-inset: 1.25rem;
+  --bui-stack: 1rem;
   --bui-radius-sm: 0.375rem;
   --bui-radius-md: 0.5rem;
   --bui-radius-lg: 0.75rem;
   --bui-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --bui-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (max-width: 36rem) {
+  :root { --bui-inset: 1rem; }
+}
+@media (pointer: coarse) {
+  :root { --bui-touch: 2.75rem; }
 }
 
 :root[data-theme="light"] {
@@ -83,6 +96,24 @@ pub const UTILITIES: &[(&str, &str)] = &[
         "border-bui-control",
         "[border-color:var(--bui-control-border)]",
     ),
+    (
+        "bui-xs",
+        "[min-height:max(var(--bui-height-xs),var(--bui-touch,0px))]",
+    ),
+    (
+        "bui-sm",
+        "[min-height:max(var(--bui-height-sm),var(--bui-touch,0px))]",
+    ),
+    (
+        "bui-md",
+        "[min-height:max(var(--bui-height-md),var(--bui-touch,0px))]",
+    ),
+    (
+        "bui-lg",
+        "[min-height:max(var(--bui-height-lg),var(--bui-touch,0px))]",
+    ),
+    ("bui-inset", "[padding-inline:var(--bui-inset)]"),
+    ("bui-stack", "[gap:var(--bui-stack)]"),
     ("bg-bui-bg", "[background:var(--bui-bg)]"),
     ("bg-bui-border", "[background:var(--bui-border)]"),
     ("bg-bui-danger", "[background:var(--bui-danger)]"),

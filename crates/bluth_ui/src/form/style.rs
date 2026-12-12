@@ -16,5 +16,10 @@ pub const RULES: &str = r#"
   accent-color: var(--bui-primary);
   cursor: pointer;
 }
+@media (pointer: coarse) {
+  :is(input, select, textarea).bui-input-transition, input.bui-focus[type="search"] {
+    font-size: max(1rem, 16px);
+  }
+}
 .bui-slider-number { width: 5rem; }
 "#;

@@ -83,7 +83,7 @@ fn buttons_links_and_typed_switch_render_cleanly() {
     let primary = Button::new("Save").to_string();
     assert!(primary.starts_with(r#"<button type="button" class="bui-control inline-flex "#));
     assert!(primary.contains("bg-bui-primary text-bui-primary-fg"));
-    assert!(primary.contains("h-9 py-0 px-3.5"));
+    assert!(primary.contains("bui-md py-1 px-3.5"));
     assert!(primary.ends_with(r#"">Save</button>"#));
 
     let destructive = Button {
@@ -95,7 +95,7 @@ fn buttons_links_and_typed_switch_render_cleanly() {
     }
     .to_string();
     assert!(destructive.contains("bg-bui-danger-bg"));
-    assert!(destructive.contains("h-7 py-0 px-2"));
+    assert!(destructive.contains("bui-xs py-1 px-2"));
     assert!(destructive.contains(r#"gap-1 extra""#));
     assert!(destructive.contains(" disabled"));
     assert!(destructive.contains(r#"data-on:click="@post('/ui/close')""#));

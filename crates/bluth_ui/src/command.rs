@@ -52,7 +52,7 @@ el.querySelector('.bui-command-empty').hidden = !!el.querySelector('.bui-command
     div, no_new,
     On::new(Event::Keydown, RawExpr(NAVIGATION)),
     effect(CommandFilter(self.input.query)),
-    class = "self-start mx-auto mt-[min(14vh,6rem)] w-[calc(100%_-_2rem)] max-w-[36rem] max-h-[70vh] flex flex-col rounded-bui-lg border \
+    class = "self-start mx-auto mt-[min(14vh,6rem)] w-[calc(100%_-_2rem)] max-w-[36rem] max-h-[70dvh] flex flex-col rounded-bui-lg border \
         border-solid border-bui bg-bui-surface-solid text-bui-fg \
         [box-shadow:0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
 )]
@@ -145,7 +145,7 @@ pub struct CommandGroup<C: Html> {
 #[el(
     button,
     type = "button",
-    class = "bui-command flex items-center justify-between gap-2 w-full [border:0] rounded-bui-sm py-2 px-2.5 \
+    class = "bui-command bui-sm flex items-center justify-between gap-2 w-full [border:0] rounded-bui-sm py-2 px-2.5 \
     text-bui-fg [font-family:inherit] text-bui-sm text-left cursor-pointer \
     bui-focus [--bui-focus-offset:-2px] hover:[background:var(--bui-secondary)] \
     focus-visible:[background:var(--bui-secondary)] disabled:opacity-50 [background:transparent]"

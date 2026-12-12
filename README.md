@@ -283,6 +283,13 @@ and `--bui-selected` for selected table rows. The stylesheet leaves the page
 canvas to the host: apply `--bui-bg`, `--bui-fg`, and `--bui-font-sans` to
 your app shell for matching backgrounds, text, and typography.
 
+Buttons and single-line fields share minimum heights. Override `--bui-height-sm`
+and `--bui-height-md` on a parent to change both together (defaults: 2rem and
+2.25rem). Buttons also support `--bui-height-xs` and `--bui-height-lg`. On
+coarse pointers, `--bui-touch` sets a 2.75rem floor. Use `--bui-inset` for
+horizontal padding in cards and dialog sections, and `--bui-stack` for the
+vertical gap in card content.
+
 For library changes, put utility literals in the component's `#[el]` or
 `#[class]` attributes. Shared tokens and utility aliases live in
 `crates/bluth_ui/build/theme.rs`. Rules that need selectors such as sibling

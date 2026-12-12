@@ -25,8 +25,8 @@ pub enum SheetSize {
 #[derive(Element)]
 #[el(
     div,
-    class = "relative h-full max-w-[100vw] flex flex-col bg-bui-surface-solid text-bui-fg \
-    [box-shadow:0_24px_64px_rgba(0,0,0,0.55)] overflow-hidden"
+    class = "relative box-border h-full max-w-[100vw] flex flex-col bg-bui-surface-solid text-bui-fg \
+    [box-shadow:0_24px_64px_rgba(0,0,0,0.55)] overflow-y-auto"
 )]
 pub struct Sheet<C: Html> {
     #[attr(class)]
@@ -45,7 +45,7 @@ pub struct Sheet<C: Html> {
 #[derive(Element)]
 #[el(
     div,
-    class = "flex items-center justify-between gap-3 py-3.5 px-5 bui-border-b"
+    class = "flex flex-wrap items-center justify-between gap-2 py-4 bui-inset shrink-0 bui-border-b"
 )]
 pub struct SheetHeader<L: Html, R: Html = ()> {
     #[attr(class)]
@@ -58,7 +58,7 @@ pub struct SheetHeader<L: Html, R: Html = ()> {
 }
 
 #[derive(Element)]
-#[el(div, class = "flex-auto overflow-y-auto py-4 px-5")]
+#[el(div, class = "flex-auto overflow-y-auto py-4 bui-inset")]
 pub struct SheetBody<C: Html> {
     #[attr(class)]
     #[default("")]
@@ -70,7 +70,7 @@ pub struct SheetBody<C: Html> {
 #[derive(Element)]
 #[el(
     div,
-    class = "flex items-center justify-end gap-2 py-3 px-5 bui-border-t bg-bui-surface-muted"
+    class = "flex flex-wrap items-center justify-end gap-2 py-3 bui-inset shrink-0 bui-border-t bg-bui-surface-muted"
 )]
 pub struct SheetFooter<C: Html> {
     #[attr(class)]

@@ -5,7 +5,8 @@ fn main() {
         url_prefix: "/assets".to_string(),
         append_css: vec![
             bluth_ui::STYLESHEET.into(),
-            "body:has(main > .ui-example) { background: var(--bui-bg); color: var(--bui-fg); font-family: var(--bui-font-sans); }".into(),
+            "body:has(main > .ui-example) { background: var(--bui-bg); color: var(--bui-fg); font-family: var(--bui-font-sans); } \
+             @media (max-width: 36rem) { main:has(> .ui-example) { padding: 1.5rem 0.75rem; } }".into(),
         ],
         ..AssetBuild::default()
     }

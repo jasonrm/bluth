@@ -38,7 +38,7 @@ pub struct SortHeader<R: IntoAction, L: Html = &'static str> {
     #[el(
         button,
         type = "button",
-        class = "bui-focus inline-flex items-center gap-1 cursor-pointer p-0 [border:0] [background:transparent] [font:inherit] [color:inherit] [text-transform:inherit] [letter-spacing:inherit]",
+        class = "bui-focus min-h-6 inline-flex items-center gap-1 cursor-pointer p-0 [border:0] [background:transparent] [font:inherit] [color:inherit] [text-transform:inherit] [letter-spacing:inherit]",
         On::new(Event::Click, BorrowedAction(action))
     )]
     pub label: L,
@@ -93,7 +93,7 @@ pub struct Pager<R: IntoAction, S: Html = &'static str> {
 /// let wrong = Selection::new(selected, ["a"], "Select");
 /// ```
 #[derive(Element)]
-#[el(input, type = "checkbox", class = "bui-selection bui-focus h-4 w-4 cursor-pointer [accent-color:var(--bui-primary)]",
+#[el(input, type = "checkbox", class = "bui-selection bui-focus h-6 w-6 m-0 cursor-pointer [accent-color:var(--bui-primary)]",
     value = fmt::from_fn(|f| write_json_value(ids.as_ref(), f)),
     disabled = ids.as_ref().is_empty(),
     effect(Checked(*selection)),
@@ -171,7 +171,7 @@ impl<K> SignalExpr for Summary<K> {
 
 /// Disable the whole group natively when nothing is selected.
 #[derive(Element)]
-#[el(fieldset, class = "m-0 p-0 [border:0] flex flex-wrap items-center gap-3",
+#[el(fieldset, class = "m-0 p-0 [border:0] min-w-0 flex flex-wrap items-center gap-2",
     aria-label = "Selection actions", attr("disabled", bluth::Not(Count(*selection))))]
 pub struct BulkActions<K, C: Html> {
     #[attr(class)]
@@ -181,6 +181,6 @@ pub struct BulkActions<K, C: Html> {
     pub selection: SignalKey<Vec<K>>,
     #[el(span, role = "status", class = "text-bui-xs text-bui-muted", text(Summary(*selection)))]
     pub count: (),
-    #[el]
+    #[el(div, class = "flex flex-wrap gap-2")]
     pub actions: C,
 }
