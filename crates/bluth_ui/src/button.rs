@@ -6,41 +6,49 @@ use bluth::{AttrValue, Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey,
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum ButtonVariant {
     #[default]
-    #[class("bui-btn-primary")]
+    #[class("bg-bui-primary text-bui-primary-fg border-transparent bui-hover-primary")]
     Primary,
-    #[class("bui-btn-secondary")]
+    #[class("bg-bui-secondary text-bui-secondary-fg border-bui-strong bui-hover-secondary")]
     Secondary,
-    #[class("bui-btn-outline")]
+    #[class(
+        "[background:transparent] text-bui-fg border-bui bui-hover-bg-secondary bui-hover-border-strong"
+    )]
     Outline,
-    #[class("bui-btn-ghost")]
+    #[class(
+        "[background:transparent] text-bui-muted border-transparent bui-hover-bg-secondary \
+        bui-hover-text-fg"
+    )]
     Ghost,
-    #[class("bui-btn-destructive")]
+    #[class("bg-bui-danger text-[#fafafa] [border-color:rgba(239,68,68,0.4)] bui-hover-danger")]
     Destructive,
-    #[class("bui-btn-destructive-outline")]
+    #[class("bg-bui-danger-bg text-bui-danger-fg border-bui-danger bui-hover-border-danger")]
     DestructiveOutline,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum ButtonSize {
-    #[class("bui-btn-xs")]
+    #[class("h-7 py-0 px-2 text-bui-xs gap-1")]
     Xs,
-    #[class("bui-btn-sm")]
+    #[class("h-8 py-0 px-2.5 text-bui-xs gap-1.5")]
     Sm,
     #[default]
-    #[class("bui-btn-md")]
+    #[class("h-9 py-0 px-3.5 text-bui-sm gap-2")]
     Md,
-    #[class("bui-btn-lg")]
+    #[class("h-10 py-0 px-5 text-bui-sm gap-2")]
     Lg,
-    #[class("bui-btn-icon")]
+    #[class("h-8 w-8 p-0")]
     Icon,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-btn")]
+#[class(
+    "bui-control inline-flex items-center justify-center whitespace-nowrap rounded-bui-sm \
+    border border-solid font-medium no-underline select-none bui-button-transition bui-focus"
+)]
 pub struct ButtonStyle {
     pub variant: ButtonVariant,
     pub size: ButtonSize,
-    #[class(true = "bui-disabled")]
+    #[class(true = "opacity-50 pointer-events-none cursor-not-allowed", false = "cursor-pointer")]
     pub disabled: bool,
 }
 
@@ -124,17 +132,22 @@ impl<C: Html, A: Attrs> SubmitButton<C, A> {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum TextLinkSize {
-    #[class("bui-link-xs")]
+    #[class("text-bui-xs")]
     Xs,
     #[default]
-    #[class("bui-link-sm")]
+    #[class("text-bui-xs")]
     Sm,
-    #[class("bui-link-md")]
+    #[class("text-bui-sm")]
     Md,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-link")]
+#[class(
+    "inline-flex items-center gap-1 whitespace-nowrap font-medium text-bui-muted underline \
+    [text-decoration-color:var(--bui-border-strong)] underline-offset-4 rounded-[0.125rem] \
+    cursor-pointer bui-link-transition hover:[color:var(--bui-fg)] \
+    hover:[text-decoration-color:var(--bui-fg-muted)]"
+)]
 pub struct TextLinkStyle {
     pub size: TextLinkSize,
 }
@@ -199,7 +212,14 @@ impl fmt::Display for AriaBool {
 pub type SignalSwitchAttrs = (AttrExpr<AriaBool>, On<Toggle>);
 
 #[derive(Element)]
-#[el(button, type = "button", role = "switch", class = "bui-switch")]
+#[el(
+    button,
+    type = "button",
+    role = "switch",
+    class = "bui-switch bui-control inline-flex \
+    items-center gap-1.5 min-h-7 p-0 [border:0] [background:transparent] text-bui-muted \
+    text-bui-xs cursor-pointer"
+)]
 pub struct Switch<C: Html = &'static str, A: Attrs = SignalSwitchAttrs> {
     #[attr(class)]
     #[default("")]

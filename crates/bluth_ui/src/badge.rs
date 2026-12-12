@@ -3,27 +3,30 @@ use bluth::{ClassTokens, Element, Html};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum BadgeVariant {
     #[default]
-    #[class("bui-badge-default")]
+    #[class("bg-bui-primary text-bui-primary-fg border-transparent")]
     Default,
-    #[class("bui-badge-secondary")]
+    #[class("bg-bui-secondary text-bui-secondary-fg border-bui-strong")]
     Secondary,
-    #[class("bui-badge-outline")]
+    #[class("[background:transparent] text-bui-muted border-bui-strong")]
     Outline,
-    #[class("bui-badge-success")]
+    #[class("bg-bui-success-bg border-bui-success text-bui-success-fg")]
     Success,
-    #[class("bui-badge-warning")]
+    #[class("bg-bui-warning-bg border-bui-warning text-bui-warning-fg")]
     Warning,
-    #[class("bui-badge-destructive")]
+    #[class("bg-bui-danger-bg border-bui-danger text-bui-danger-fg")]
     Destructive,
-    #[class("bui-badge-info")]
+    #[class("bg-bui-info-bg border-bui-info text-bui-info-fg")]
     Info,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-badge")]
+#[class(
+    "inline-flex items-center gap-1 rounded-bui-sm border border-solid py-0.5 px-2 \
+    text-bui-xs font-medium leading-4 whitespace-nowrap"
+)]
 pub struct BadgeStyle {
     pub variant: BadgeVariant,
-    #[class(true = "bui-badge-mono")]
+    #[class(true = "font-bui-mono")]
     pub mono: bool,
 }
 

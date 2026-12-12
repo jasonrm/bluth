@@ -4,20 +4,20 @@ use bluth::{ClassTokens, Element, Html};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum AlertVariant {
     #[default]
-    #[class("bui-alert-default")]
+    #[class("bg-bui-surface border-bui text-bui-fg")]
     Default,
-    #[class("bui-alert-info")]
+    #[class("bg-bui-info-bg border-bui-info text-bui-info-fg")]
     Info,
-    #[class("bui-alert-success")]
+    #[class("bg-bui-success-bg border-bui-success text-bui-success-fg")]
     Success,
-    #[class("bui-alert-warning")]
+    #[class("bg-bui-warning-bg border-bui-warning text-bui-warning-fg")]
     Warning,
-    #[class("bui-alert-destructive")]
+    #[class("bg-bui-danger-bg border-bui-danger text-bui-danger-fg")]
     Destructive,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-alert")]
+#[class("flex flex-col gap-1 rounded-bui-md border border-solid py-3 px-4 text-bui-sm")]
 pub struct AlertStyle {
     pub variant: AlertVariant,
 }
@@ -31,15 +31,18 @@ pub struct Alert<C: Html = String> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(div, class = "bui-alert-title")]
+    #[el(
+        div,
+        class = "text-bui-xs font-semibold uppercase tracking-[0.05em] [opacity:0.85]"
+    )]
     #[default(None)]
     pub title: Option<&'static str>,
-    #[el(div, class = "bui-alert-message")]
+    #[el(div, class = "[line-height:1.5]")]
     pub message: C,
 }
 
 #[derive(Element)]
-#[el(div, target, class = "bui-notice-slot")]
+#[el(div, target, class = "empty:hidden")]
 pub struct NoticeSlot<C: Html = String> {
     #[data]
     pub target: Target,

@@ -12,5 +12,8 @@ categories = ["web-programming"]
 [dependencies]
 bluth = { path = "../bluth", version = "0.6.1" }
 
+[build-dependencies]
+bluth_assets = { path = "../bluth_assets", version = "0.6.1", default-features = false, features = ["build"] }
+
 [lints]
 workspace = true

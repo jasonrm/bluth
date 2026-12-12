@@ -1,0 +1,16 @@
+pub const RULES: &str = r#"
+.bui-switch::before {
+  content: "";
+  width: 1.75rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 0.5rem center, var(--bui-fg-muted) 0.32rem, transparent 0.35rem),
+    var(--bui-border-strong);
+}
+.bui-switch[aria-checked="true"]::before {
+  background:
+    radial-gradient(circle at 1.25rem center, var(--bui-primary-fg) 0.32rem, transparent 0.35rem),
+    var(--bui-primary);
+}
+"#;

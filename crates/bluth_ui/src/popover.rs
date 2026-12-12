@@ -17,21 +17,30 @@ pub type PopoverDismissAttrs = (On<Assign<bool, bool>>, On<EscapeClose>);
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum PopoverAlign {
     #[default]
-    #[class("bui-popover-start")]
+    #[class("left-0")]
     Start,
-    #[class("bui-popover-end")]
+    #[class("right-0")]
     End,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-popover-panel")]
+#[class(
+    "absolute [top:calc(100%_+_0.375rem)] [z-index:45] min-w-[12rem] rounded-bui-md border \
+    border-solid border-bui bg-bui-surface-solid text-bui-fg \
+    [box-shadow:0_12px_32px_rgba(0,0,0,0.38)] p-1.5"
+)]
 pub struct PopoverPanelStyle {
     pub align: PopoverAlign,
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-popover")]
-pub struct Popover<T: Html, P: Html, A: Attrs = PopoverDismissAttrs, PA: Attrs = Show<SignalKey<bool>>> {
+#[el(div, class = "relative inline-flex")]
+pub struct Popover<
+    T: Html,
+    P: Html,
+    A: Attrs = PopoverDismissAttrs,
+    PA: Attrs = Show<SignalKey<bool>>,
+> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -77,7 +86,7 @@ impl<T: Html, P: Html> Popover<T, P, PopoverDismissAttrs, Show<SignalKey<bool>>>
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-menu", role = "menu")]
+#[el(div, class = "flex flex-col gap-0.5 min-w-[11rem]", role = "menu")]
 pub struct DropdownMenu<C: Html, A: Attrs = ()> {
     #[attr(class)]
     #[default("")]
@@ -92,17 +101,21 @@ pub struct DropdownMenu<C: Html, A: Attrs = ()> {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum MenuItemVariant {
     #[default]
-    #[class("bui-menu-item-default")]
+    #[class("text-bui-fg bui-hover-bg-secondary bui-focus-visible-bg-secondary")]
     Default,
-    #[class("bui-menu-item-destructive")]
+    #[class("text-bui-danger-fg bui-hover-bg-danger bui-focus-visible-bg-danger")]
     Destructive,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-menu-item")]
+#[class(
+    "flex items-center gap-2 w-full [border:0] rounded-bui-sm py-[0.4375rem] px-2 \
+    [background:transparent] [font-family:inherit] text-bui-compact font-medium text-left \
+    cursor-pointer bui-color-transition bui-hover-outline-none bui-focus-visible-outline-none"
+)]
 pub struct MenuItemStyle {
     pub variant: MenuItemVariant,
-    #[class(true = "bui-disabled")]
+    #[class(true = "opacity-50 pointer-events-none")]
     pub disabled: bool,
 }
 
@@ -141,9 +154,12 @@ impl<C: Html, A: Attrs> MenuItem<C, A> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-menu-label")]
+#[el(
+    div,
+    class = "pt-1.5 px-2 pb-1 text-bui-xxs font-semibold tracking-[0.04em] uppercase text-bui-subtle"
+)]
 pub struct MenuLabel<C: Html = &'static str>(pub C);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Element)]
-#[el(div, class = "bui-menu-sep", role = "separator")]
+#[el(div, class = "h-px bg-bui-border my-1 -mx-1.5", role = "separator")]
 pub struct MenuSeparator;

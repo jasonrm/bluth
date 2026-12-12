@@ -183,6 +183,7 @@ name = "bluth_ui"
 version = "0.6.1"
 dependencies = [
  "bluth",
+ "bluth_assets",
 ]
 
 [[package]]

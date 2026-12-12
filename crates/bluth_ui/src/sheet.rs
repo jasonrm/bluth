@@ -5,28 +5,31 @@ use crate::modal::BackdropDismiss;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum SheetSide {
-    #[class("bui-sheet-left")]
+    #[class("[border-right:1px_solid_var(--bui-border)]")]
     Left,
     #[default]
-    #[class("bui-sheet-right")]
+    #[class("[border-left:1px_solid_var(--bui-border)]")]
     Right,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum SheetSize {
-    #[class("bui-sheet-sm")]
+    #[class("w-[min(22rem,100vw)]")]
     Sm,
     #[default]
-    #[class("bui-sheet-md")]
+    #[class("w-[min(32rem,100vw)]")]
     Md,
-    #[class("bui-sheet-lg")]
+    #[class("w-[min(44rem,100vw)]")]
     Lg,
-    #[class("bui-sheet-full")]
+    #[class("w-screen")]
     Full,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class("bui-sheet")]
+#[class(
+    "relative h-full max-w-[100vw] flex flex-col bg-bui-surface-solid text-bui-fg \
+    [box-shadow:0_24px_64px_rgba(0,0,0,0.55)] overflow-hidden"
+)]
 pub struct SheetStyle {
     pub side: SheetSide,
     pub size: SheetSize,
@@ -34,9 +37,9 @@ pub struct SheetStyle {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 #[class(
-    "bui-sheet-backdrop",
-    when(side: SheetSide::Left) => "bui-sheet-backdrop-left",
-    when(side: SheetSide::Right) => "bui-sheet-backdrop-right",
+    "fixed inset-0 [z-index:55] [background:rgba(0,0,0,0.55)] [backdrop-filter:blur(2px)] flex",
+    when(side: SheetSide::Left) => "justify-start",
+    when(side: SheetSide::Right) => "justify-end",
 )]
 pub struct SheetBackdropStyle {
     #[data]
@@ -44,7 +47,7 @@ pub struct SheetBackdropStyle {
 }
 
 #[derive(Element)]
-#[el(div, target, class = "bui-sheet-host")]
+#[el(div, target, class = "empty:hidden")]
 pub struct SheetHost<D: Html = ()> {
     #[data]
     pub target: Target,
@@ -101,7 +104,10 @@ impl<C: Html, R: IntoAction> SheetDialog<C, On<BackdropDismiss<R>>> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-sheet-header")]
+#[el(
+    div,
+    class = "flex items-center justify-between gap-3 py-3.5 px-5 bui-border-b"
+)]
 pub struct SheetHeader<L: Html, R: Html = ()> {
     #[attr(class)]
     #[default("")]
@@ -113,7 +119,7 @@ pub struct SheetHeader<L: Html, R: Html = ()> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-sheet-body")]
+#[el(div, class = "flex-auto overflow-y-auto py-4 px-5")]
 pub struct SheetBody<C: Html> {
     #[attr(class)]
     #[default("")]
@@ -123,7 +129,10 @@ pub struct SheetBody<C: Html> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-sheet-footer")]
+#[el(
+    div,
+    class = "flex items-center justify-end gap-2 py-3 px-5 bui-border-t bg-bui-surface-muted"
+)]
 pub struct SheetFooter<C: Html> {
     #[attr(class)]
     #[default("")]

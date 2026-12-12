@@ -167,7 +167,42 @@ async fn main() {
 - **`bluth::testing`**: `SseTranscript`, `SseBody`, `Pretty`, `DatastarGet`, `DatastarGetSignals`, `DatastarPost`
 - **Optional companion crates**:
   - **`bluth_assets`**: bundled offline Datastar v1.0.5 JS, `encre-css` + CSS minification `build.rs` helper (`AssetBuild`), content-hashed `StaticAsset` / `AssetCatalog` Axum router (`ETag` + `304 Not Modified`), and typed `StylesheetLink` / `ScriptModule` head elements
-  - **`bluth_ui`**: optional typed UI controls and Datastar shells (`Button`, `SubmitButton`, `ButtonLink`, `TextLink`, `Switch`, `Field`, `TextInput`, `NumberInput`, `Textarea`, `Select`, `CheckboxField`, `SliderInput`, `ClampedSliderInput`, `SubPanel`, `Card*`, `Alert` / `NoticeSlot`, `Badge`, `PageHeader`, `TabBar`, `Sidebar*`, `StatCard`, `EmptyState`, `LoadingState`, `CursorPager`, `DataTable`, `ModalHost` / `ModalDialog`) styled via semantic `bui-*` classes and overridable `--bui-*` CSS custom properties (`bluth_ui::STYLESHEET`)
+  - **`bluth_ui`**: optional typed UI controls and Datastar shells (`Button`, `SubmitButton`, `ButtonLink`, `TextLink`, `Switch`, `Field`, `TextInput`, `NumberInput`, `Textarea`, `Select`, `CheckboxField`, `SliderInput`, `ClampedSliderInput`, `SubPanel`, `Card*`, `Alert` / `NoticeSlot`, `Badge`, `PageHeader`, `TabBar`, `Sidebar*`, `StatCard`, `EmptyState`, `LoadingState`, `CursorPager`, `DataTable`, `ModalHost` / `ModalDialog`) styled with component-local utilities and overridable `--bui-*` CSS custom properties
+
+## Styling bluth_ui
+
+Load `bluth_ui::STYLESHEET` once. It contains the theme and component styles, generated
+and minified when the library builds. It does not include a reset (preflight).
+Applications don't need to scan dependency sources or run a separate CSS compiler.
+
+To bundle it with your application's hashed stylesheet, include `bluth_ui` and
+`bluth_assets` (with the `build` feature) as build dependencies. In `build.rs`:
+
+```rust
+fn main() {
+    bluth_assets::AssetBuild {
+        append_css: vec![bluth_ui::STYLESHEET.into()],
+        ..bluth_assets::AssetBuild::default()
+    }
+    .emit_from_env()
+    .expect("generate application assets");
+}
+```
+
+The default theme is dark. Set `data-theme="light"` on the root element for light
+mode. Override `--bui-*` properties after the library styles or on a parent of the
+components you want to retheme.
+
+**Migrating:** Component constructors and theme variables are unchanged. The old
+component selectors (for example, `.bui-btn-primary`) are no longer emitted.
+Use typed style fields for variants and sizes, and supply your own stable class
+through the component's `class` field for application-specific CSS or test hooks.
+
+For library changes, put utility literals in the component's `#[el]` or
+`#[class]` attributes. Shared tokens and utility aliases live in
+`crates/bluth_ui/build/theme.rs`. Rules that need selectors such as sibling
+combinators or pseudo-elements live beside their component in `src/<module>/style.rs`
+and are included by the build script.
 
 ## License
 

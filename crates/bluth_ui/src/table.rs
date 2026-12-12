@@ -1,30 +1,36 @@
 use bluth::{Element, Html};
 
 #[derive(Element)]
-#[el(div, class = "bui-table-wrap")]
+#[el(
+    div,
+    class = "w-full overflow-x-auto rounded-bui-md border border-solid border-bui"
+)]
 pub struct DataTable<H: Html, B: Html> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(table, class = "bui-table")]
+    #[el(table, class = "w-full text-bui-sm text-left border-collapse")]
     pub table: TableInner<H, B>,
 }
 
 #[derive(Element)]
 pub struct TableInner<H: Html, B: Html> {
-    #[el(thead, class = "bui-thead")]
+    #[el(
+        thead,
+        class = "bg-bui-surface text-bui-xs uppercase tracking-[0.05em] text-bui-muted bui-border-b"
+    )]
     #[el(tr)]
     pub head: H,
-    #[el(tbody, class = "bui-tbody")]
+    #[el(tbody, class = "bui-tbody bg-bui-surface-muted")]
     pub body: B,
 }
 
 #[derive(Element)]
-#[el(th, class = "bui-th")]
+#[el(th, class = "py-2.5 px-4 font-medium whitespace-nowrap")]
 pub struct Th<C: Html = &'static str>(pub C);
 
 #[derive(Element)]
-#[el(td, class = "bui-td")]
+#[el(td, class = "py-3 px-4 align-middle")]
 pub struct Td<C: Html> {
     #[attr(class)]
     #[default("")]

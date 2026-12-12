@@ -14,7 +14,7 @@ impl<A: IntoAction> IntoAction for BackdropDismiss<A> {
 }
 
 #[derive(Element)]
-#[el(div, target, class = "bui-modal-host")]
+#[el(div, target, class = "empty:hidden")]
 pub struct ModalHost<D: Html = ()> {
     #[data]
     pub target: Target,
@@ -33,7 +33,11 @@ impl ModalHost<()> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-modal-backdrop")]
+#[el(
+    div,
+    class = "fixed inset-0 [z-index:60] [background:rgba(0,0,0,0.75)] \
+    [backdrop-filter:blur(4px)] flex items-center justify-center p-4"
+)]
 pub struct ModalDialog<C: Html, A: Attrs = ()> {
     #[attr]
     #[default(())]
@@ -41,7 +45,9 @@ pub struct ModalDialog<C: Html, A: Attrs = ()> {
     #[attr(class)]
     #[default("")]
     pub backdrop_class: &'static str,
-    #[el(div, class = "bui-modal-dialog", role = "dialog", aria-modal = "true")]
+    #[el(div, class = "w-full max-w-[48rem] max-h-[86vh] flex flex-col rounded-bui-lg border \
+        border-solid border-bui bg-bui-surface-solid text-bui-fg \
+        [box-shadow:0_24px_64px_rgba(0,0,0,0.7)] overflow-hidden", role = "dialog", aria-modal = "true")]
     pub content: C,
 }
 
@@ -56,7 +62,10 @@ impl<C: Html, R: IntoAction> ModalDialog<C, On<BackdropDismiss<R>>> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-modal-header")]
+#[el(
+    div,
+    class = "flex flex-wrap items-center justify-between gap-3 py-3.5 px-5 bui-border-b"
+)]
 pub struct ModalHeader<L: Html, R: Html = ()> {
     #[el]
     pub title: L,
@@ -65,7 +74,7 @@ pub struct ModalHeader<L: Html, R: Html = ()> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-modal-body")]
+#[el(div, class = "py-4 px-5 overflow-y-auto flex-auto")]
 pub struct ModalBody<C: Html> {
     #[attr(class)]
     #[default("")]
@@ -75,7 +84,10 @@ pub struct ModalBody<C: Html> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-modal-footer")]
+#[el(
+    div,
+    class = "flex items-center justify-between gap-3 py-3 px-5 bui-border-t bg-bui-surface-muted"
+)]
 pub struct ModalFooter<C: Html> {
     #[attr(class)]
     #[default("")]

@@ -5,17 +5,21 @@ use bluth::{Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum ControlSize {
-    #[class("bui-control-sm")]
+    #[class("h-8 py-1 px-2.5 text-bui-xs")]
     Sm,
     #[default]
-    #[class("bui-control-md")]
+    #[class("h-9 py-1 px-3 text-bui-sm")]
     Md,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ClassTokens)]
+#[class(
+    "bui-control bui-focus flex rounded-bui-sm border border-solid border-bui bg-bui-bg \
+    text-bui-fg bui-input-transition disabled:cursor-not-allowed disabled:opacity-50"
+)]
 pub struct ControlStyle {
     pub size: ControlSize,
-    #[class(true = "bui-control-full", false = "bui-control-auto")]
+    #[class(true = "w-full", false = "w-auto")]
     pub full_width: bool,
 }
 
@@ -32,7 +36,7 @@ pub type InputStyle = ControlStyle;
 pub type SelectStyle = ControlStyle;
 
 #[derive(Element)]
-#[el(input, class = "bui-input")]
+#[el(input, class = "placeholder:[color:var(--bui-fg-subtle)]")]
 pub struct TextInput<A: Attrs = ()> {
     #[attr(type)]
     #[default("text")]
@@ -90,7 +94,11 @@ impl<A: Attrs> TextInput<A> {
 }
 
 #[derive(Element)]
-#[el(input, type = "number", class = "bui-input")]
+#[el(
+    input,
+    type = "number",
+    class = "placeholder:[color:var(--bui-fg-subtle)]"
+)]
 pub struct NumberInput<A: Attrs = ()> {
     #[attr(min)]
     #[default(None)]
@@ -137,7 +145,13 @@ impl<A: Attrs> NumberInput<A> {
 }
 
 #[derive(Element)]
-#[el(textarea, class = "bui-textarea")]
+#[el(
+    textarea,
+    class = "bui-control bui-focus flex rounded-bui-sm border border-solid \
+    border-bui bg-bui-bg text-bui-fg bui-input-transition \
+    placeholder:[color:var(--bui-fg-subtle)] disabled:cursor-not-allowed disabled:opacity-50 \
+    min-h-[4.75rem] w-full py-2 px-3 text-bui-sm resize-y"
+)]
 pub struct Textarea<A: Attrs = ()> {
     #[attr(rows)]
     #[default(3u32)]
@@ -226,7 +240,11 @@ impl<A: Attrs> Select<A> {
 }
 
 #[derive(Element)]
-#[el(label, class = "bui-checkbox")]
+#[el(
+    label,
+    class = "bui-checkbox inline-flex items-center gap-2 text-bui-xs text-bui-muted \
+    cursor-pointer select-none"
+)]
 pub struct CheckboxField<A: Attrs = (), L: Html = String> {
     #[attr(class)]
     #[default("")]
@@ -252,16 +270,19 @@ impl<A: Attrs> CheckboxField<A, String> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Element)]
-#[el(p, class = "bui-field-hint")]
+#[el(p, class = "m-0 text-bui-xs text-bui-subtle")]
 pub struct FieldHint<C: Html = String>(pub C);
 
 #[derive(Element)]
-#[el(div, class = "bui-field")]
+#[el(div, class = "flex flex-col gap-1.5")]
 pub struct Field<C: Html, L: Html = String, H: Html = FieldHint> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(label, class = "bui-field-label")]
+    #[el(
+        label,
+        class = "flex items-center justify-between gap-2 text-bui-xs font-medium text-bui-muted"
+    )]
     pub label: L,
     #[el]
     pub control: C,
@@ -282,7 +303,11 @@ impl<C: Html> Field<C, String, FieldHint> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-subpanel")]
+#[el(
+    div,
+    class = "flex flex-col gap-3 rounded-bui-md border border-solid border-bui \
+    bg-bui-surface-muted p-3"
+)]
 pub struct SubPanel<C: Html> {
     #[attr(class)]
     #[default("")]
@@ -292,12 +317,13 @@ pub struct SubPanel<C: Html> {
 }
 
 #[derive(Element)]
-#[el(div, class = "bui-slider-row")]
+#[el(div, class = "flex items-center gap-2.5 h-9")]
 pub struct SliderInput<S: Attrs, N: Attrs> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(input, type = "range", min = min, max = slider_max, step = step, class = "bui-slider-range", slider_attrs)]
+    #[el(input, type = "range", min = min, max = slider_max, step = step, class = "flex-auto min-w-0 \
+        [accent-color:var(--bui-primary)] h-1.5 rounded-full bg-bui-border cursor-pointer", slider_attrs)]
     #[default(())]
     pub slider: (),
     #[data]
@@ -330,7 +356,7 @@ impl<A: Attrs + Clone> SliderInput<A, A> {
                     size: ControlSize::Md,
                     full_width: false,
                 },
-                class: "bui-slider-number",
+                class: "bui-slider-number shrink-0 text-center font-bui-mono [font-variant-numeric:tabular-nums]",
                 disabled: false,
                 attrs,
             },
@@ -410,7 +436,7 @@ impl<N: Attrs> ClampedSliderInput<N> {
                     size: ControlSize::Md,
                     full_width: false,
                 },
-                class: "bui-slider-number",
+                class: "bui-slider-number shrink-0 text-center font-bui-mono [font-variant-numeric:tabular-nums]",
                 disabled: false,
                 attrs: number_attrs,
             },

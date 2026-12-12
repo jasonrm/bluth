@@ -1,0 +1,33 @@
+use std::path::PathBuf;
+
+use bluth_assets::AssetBuild;
+
+#[path = "src/button/style.rs"]
+mod button;
+#[path = "src/disclosure/style.rs"]
+mod disclosure;
+#[path = "src/form/style.rs"]
+mod form;
+#[path = "src/table/style.rs"]
+mod table;
+#[path = "build/theme.rs"]
+mod theme;
+
+fn main() {
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo build directory"));
+    AssetBuild {
+        preflight: false,
+        include_datastar: false,
+        prepend_css: vec![theme::TOKENS.into()],
+        append_css: vec![
+            theme::SHARED.into(),
+            button::RULES.into(),
+            form::RULES.into(),
+            disclosure::RULES.into(),
+            table::RULES.into(),
+        ],
+        ..AssetBuild::default()
+    }
+    .emit_with_shortcuts(&out, theme::UTILITIES)
+    .expect("generate bluth_ui stylesheet");
+}

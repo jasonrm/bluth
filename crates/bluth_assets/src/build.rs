@@ -99,6 +99,15 @@ impl AssetBuild {
     }
 
     pub fn emit(&self, out_dir: &Path) -> Result<GeneratedAssets, Error> {
+        self.emit_with_shortcuts(out_dir, &[])
+    }
+
+    /// Generate assets with named encre-css utilities, e.g. theme token aliases.
+    pub fn emit_with_shortcuts(
+        &self,
+        out_dir: &Path,
+        shortcuts: &[(&'static str, &'static str)],
+    ) -> Result<GeneratedAssets, Error> {
         let assets_dir = out_dir.join("assets");
         fs::create_dir_all(&assets_dir)?;
 
@@ -120,6 +129,9 @@ impl AssetBuild {
             String::new()
         } else {
             let mut config = encre_css::Config::default();
+            for &(name, utilities) in shortcuts {
+                config.shortcuts.add(name, utilities);
+            }
             if !self.preflight {
                 config.preflight = encre_css::Preflight::None;
             }
