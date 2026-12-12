@@ -130,51 +130,51 @@ pub const UTILITIES: &[(&str, &str)] = &[
     ),
     (
         "bui-focus-visible-bg-danger",
-        "[&:not(.pointer-events-none)]:focus-visible:[background:var(--bui-danger-bg)]",
+        "[&:not(:disabled)]:focus-visible:[background:var(--bui-danger-bg)]",
     ),
     (
         "bui-focus-visible-bg-secondary",
-        "[&:not(.pointer-events-none)]:focus-visible:[background:var(--bui-secondary)]",
+        "[&:not(:disabled)]:focus-visible:[background:var(--bui-secondary)]",
     ),
     (
         "bui-focus-visible-outline-none",
-        "[&:not(.pointer-events-none)]:focus-visible:[outline:none]",
+        "[&:not(:disabled)]:focus-visible:[outline:none]",
     ),
     (
         "bui-hover-bg-danger",
-        "[&:not(.pointer-events-none)]:hover:[background:var(--bui-danger-bg)]",
+        "[&:not(:disabled)]:hover:[background:var(--bui-danger-bg)]",
     ),
     (
         "bui-hover-danger",
-        "[&:not(.pointer-events-none)]:hover:[background:var(--bui-danger-hover)]",
+        "[&:not(:disabled)]:hover:[background:var(--bui-danger-hover)]",
     ),
     (
         "bui-hover-primary",
-        "[&:not(.pointer-events-none)]:hover:[background:var(--bui-primary-hover)]",
+        "[&:not(:disabled)]:hover:[background:var(--bui-primary-hover)]",
     ),
     (
         "bui-hover-bg-secondary",
-        "[&:not(.pointer-events-none)]:hover:[background:var(--bui-secondary)]",
+        "[&:not(:disabled)]:hover:[background:var(--bui-secondary)]",
     ),
     (
         "bui-hover-secondary",
-        "[&:not(.pointer-events-none)]:hover:[background:var(--bui-secondary-hover)]",
+        "[&:not(:disabled)]:hover:[background:var(--bui-secondary-hover)]",
     ),
     (
         "bui-hover-border-strong",
-        "[&:not(.pointer-events-none)]:hover:[border-color:var(--bui-border-strong)]",
+        "[&:not(:disabled)]:hover:[border-color:var(--bui-border-strong)]",
     ),
     (
         "bui-hover-border-danger",
-        "[&:not(.pointer-events-none)]:hover:[border-color:var(--bui-danger)]",
+        "[&:not(:disabled)]:hover:[border-color:var(--bui-danger)]",
     ),
     (
         "bui-hover-outline-none",
-        "[&:not(.pointer-events-none)]:hover:[outline:none]",
+        "[&:not(:disabled)]:hover:[outline:none]",
     ),
     (
         "bui-hover-text-fg",
-        "[&:not(.pointer-events-none)]:hover:[color:var(--bui-fg)]",
+        "[&:not(:disabled)]:hover:[color:var(--bui-fg)]",
     ),
     (
         "bui-input-transition",

@@ -1,10 +1,9 @@
+use crate::BorrowedAction;
+use bluth::datastar::{Event, IntoAction, On, PatchElements, Target, init, preserve_attr};
+use bluth::{Element, Html, RawExpr};
 use std::fmt;
 
-use bluth::datastar::{Event, IntoAction, On, PatchElements, Target};
-use bluth::{Attrs, Element, Html};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BackdropDismiss<A>(pub A);
+struct BackdropDismiss<A>(A);
 
 impl<A: IntoAction> IntoAction for BackdropDismiss<A> {
     fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -13,53 +12,50 @@ impl<A: IntoAction> IntoAction for BackdropDismiss<A> {
     }
 }
 
+/// A persistent, named native dialog. Patch the same id with Some(panel) or None.
+/// The browser owns top-layer placement, focus containment and restoration.
+/// The dismissal action must return the closed state, just like a close button.
 #[derive(Element)]
-#[el(div, target, class = "empty:hidden")]
-pub struct ModalHost<D: Html = ()> {
+#[el(dialog, no_new, target, aria-label = label, class = "bui-dialog",
+    preserve_attr("open"),
+    init(RawExpr(if self.content.is_some() { "if (!el.open) el.showModal()" } else { "el.close()" })),
+    On::new(Event::Click, BackdropDismiss(BorrowedAction(dismiss))),
+    On { prevent: true, ..On::new(Event::Custom("cancel"), BorrowedAction(dismiss)) }
+)]
+pub struct Dialog<C: Html, R: IntoAction> {
     #[data]
-    pub target: Target,
+    pub target: Target<C>,
+    #[data]
+    pub label: &'static str,
+    #[data]
+    pub dismiss: R,
     #[el]
-    #[default(None)]
-    pub dialog: Option<D>,
+    pub content: Option<C>,
 }
 
-impl ModalHost<()> {
-    pub const fn close(target: Target) -> PatchElements<Self> {
-        PatchElements::new(Self {
-            target,
-            dialog: None,
-        })
+impl<C: Html, R: IntoAction> Dialog<C, R> {
+    pub const fn new(id: &'static str, label: &'static str, dismiss: R) -> Self {
+        Self {
+            target: Target::new(id),
+            label,
+            dismiss,
+            content: None,
+        }
+    }
+
+    pub fn patch(self, content: Option<C>) -> PatchElements<Self> {
+        PatchElements::new(Self { content, ..self })
     }
 }
 
 #[derive(Element)]
 #[el(
     div,
-    class = "fixed inset-0 [z-index:60] [background:rgba(0,0,0,0.75)] \
-    [backdrop-filter:blur(4px)] flex items-center justify-center p-4"
-)]
-pub struct ModalDialog<C: Html, A: Attrs = ()> {
-    #[attr]
-    #[default(())]
-    pub backdrop_attrs: A,
-    #[attr(class)]
-    #[default("")]
-    pub backdrop_class: &'static str,
-    #[el(div, class = "w-full max-w-[48rem] max-h-[86vh] flex flex-col rounded-bui-lg border \
+    class = "m-auto w-[calc(100%_-_2rem)] max-w-[48rem] max-h-[86vh] flex flex-col rounded-bui-lg border \
         border-solid border-bui bg-bui-surface-solid text-bui-fg \
-        [box-shadow:0_24px_64px_rgba(0,0,0,0.7)] overflow-hidden", role = "dialog", aria-modal = "true")]
-    pub content: C,
-}
-
-impl<C: Html, R: IntoAction> ModalDialog<C, On<BackdropDismiss<R>>> {
-    pub const fn dismissible(on_close: R, content: C) -> Self {
-        Self {
-            backdrop_attrs: On::new(Event::Click, BackdropDismiss(on_close)),
-            backdrop_class: "",
-            content,
-        }
-    }
-}
+        [box-shadow:0_24px_64px_rgba(0,0,0,0.7)] overflow-hidden"
+)]
+pub struct Modal<C: Html>(pub C);
 
 #[derive(Element)]
 #[el(

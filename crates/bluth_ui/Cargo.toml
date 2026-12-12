@@ -10,10 +10,10 @@ keywords = ["html", "web", "datastar", "ui"]
 categories = ["web-programming"]
 
 [dependencies]
-bluth = { path = "../bluth", version = "0.6.2" }
+bluth = { path = "../bluth", version = "0.7.0" }
 
 [build-dependencies]
-bluth_assets = { path = "../bluth_assets", version = "0.6.2", default-features = false, features = ["build"] }
+bluth_assets = { path = "../bluth_assets", version = "0.7.0", default-features = false, features = ["build"] }
 
 [lints]
 workspace = true

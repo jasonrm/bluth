@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+bluth_ui = { path = "../bluth_ui" }
 bluth = { path = "../bluth", features = ["axum"] }
 bluth_assets = { path = "../bluth_assets", features = ["axum"] }
 axum = "0.8"
@@ -19,6 +20,7 @@ tower = { version = "0.5", features = ["util"] }
 urlencoding = "2"
 
 [build-dependencies]
+bluth_ui = { path = "../bluth_ui" }
 bluth_assets = { path = "../bluth_assets", features = ["build"] }
 
 [lints]

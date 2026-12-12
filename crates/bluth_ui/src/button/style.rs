@@ -1,4 +1,5 @@
 pub const RULES: &str = r#"
+button.bui-control[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .bui-switch::before {
   content: "";
   width: 1.75rem;

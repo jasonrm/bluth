@@ -1,6 +1,6 @@
 use std::fmt;
 
-use bluth::datastar::{AttrExpr, Event, On, attr};
+use bluth::datastar::{Event, IntoAction, On, attr, indicator};
 use bluth::{AttrValue, Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey, Toggle};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
@@ -40,24 +40,23 @@ pub enum ButtonSize {
     Icon,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
-#[class(
-    "bui-control inline-flex items-center justify-center whitespace-nowrap rounded-bui-sm \
-    border border-solid font-medium no-underline select-none bui-button-transition bui-focus"
-)]
-pub struct ButtonStyle {
-    pub variant: ButtonVariant,
-    pub size: ButtonSize,
-    #[class(true = "opacity-50 pointer-events-none cursor-not-allowed", false = "cursor-pointer")]
-    pub disabled: bool,
+impl ButtonVariant {
+    pub(crate) const BASE: &'static str = "bui-control inline-flex items-center justify-center whitespace-nowrap rounded-bui-sm \
+    border border-solid font-medium no-underline select-none bui-button-transition bui-focus cursor-pointer disabled:opacity-50 disabled:pointer-events-none";
 }
 
 #[derive(Element)]
-#[el(button, type = "button")]
+#[el(button, type = "button", class = ButtonVariant::BASE, pending.as_ref().filter(|_| !self.disabled))]
 pub struct Button<C: Html = &'static str, A: Attrs = ()> {
+    #[data]
+    #[default(None)]
+    pub pending: Option<Pending>,
     #[attr(class)]
     #[default]
-    pub style: ButtonStyle,
+    pub variant: ButtonVariant,
+    #[attr(class)]
+    #[default]
+    pub size: ButtonSize,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -74,29 +73,55 @@ pub struct Button<C: Html = &'static str, A: Attrs = ()> {
     pub label: C,
 }
 
-impl<C: Html, A: Attrs> Button<C, A> {
-    pub const fn action(attrs: A, label: C) -> Self {
+impl<C: Html, R: IntoAction> Button<C, On<R>> {
+    pub const fn action(action: R, label: C) -> Self {
         Self {
-            style: ButtonStyle {
-                variant: ButtonVariant::Primary,
-                size: ButtonSize::Md,
-                disabled: false,
-            },
+            pending: None,
+            variant: ButtonVariant::Primary,
+            size: ButtonSize::Md,
             class: "",
             disabled: false,
             title: None,
-            attrs,
+            attrs: On::new(Event::Click, action),
             label,
         }
     }
 }
 
+/// Attach to the element initiating the request. Datastar owns the indicator's lifetime.
+pub struct Pending(pub SignalKey<bool>);
+
+impl Attrs for Pending {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // A native disabled button loses focus before showModal() can capture its opener.
+        let guard = On {
+            capture: true,
+            ..On::new(
+                Event::Click,
+                bluth::RawExpr(
+                    "if (el.getAttribute('aria-busy') === 'true') { evt.preventDefault(); evt.stopImmediatePropagation() }",
+                ),
+            )
+        };
+        (
+            indicator(self.0),
+            attr("aria-disabled", AriaBool(self.0)),
+            attr("aria-busy", AriaBool(self.0)),
+            guard,
+        )
+            .write_attrs(f)
+    }
+}
+
 #[derive(Element)]
-#[el(button, type = "submit")]
+#[el(button, type = "submit", class = ButtonVariant::BASE)]
 pub struct SubmitButton<C: Html = &'static str, A: Attrs = ()> {
     #[attr(class)]
     #[default]
-    pub style: ButtonStyle,
+    pub variant: ButtonVariant,
+    #[attr(class)]
+    #[default]
+    pub size: ButtonSize,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -111,23 +136,6 @@ pub struct SubmitButton<C: Html = &'static str, A: Attrs = ()> {
     pub attrs: A,
     #[el]
     pub label: C,
-}
-
-impl<C: Html, A: Attrs> SubmitButton<C, A> {
-    pub const fn action(attrs: A, label: C) -> Self {
-        Self {
-            style: ButtonStyle {
-                variant: ButtonVariant::Primary,
-                size: ButtonSize::Md,
-                disabled: false,
-            },
-            class: "",
-            disabled: false,
-            title: None,
-            attrs,
-            label,
-        }
-    }
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
@@ -174,13 +182,16 @@ pub struct TextLink<H: AttrValue, C: Html = &'static str, A: Attrs = ()> {
 }
 
 #[derive(Element)]
-#[el(a)]
+#[el(a, class = ButtonVariant::BASE)]
 pub struct ButtonLink<H: AttrValue, C: Html = &'static str, A: Attrs = ()> {
     #[attr(href)]
     pub href: H,
     #[attr(class)]
-    #[default(ButtonStyle { variant: ButtonVariant::Outline, size: ButtonSize::Sm, disabled: false })]
-    pub style: ButtonStyle,
+    #[default(ButtonVariant::Outline)]
+    pub variant: ButtonVariant,
+    #[attr(class)]
+    #[default(ButtonSize::Sm)]
+    pub size: ButtonSize,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -209,36 +220,23 @@ impl fmt::Display for AriaBool {
     }
 }
 
-pub type SignalSwitchAttrs = (AttrExpr<AriaBool>, On<Toggle>);
-
 #[derive(Element)]
 #[el(
     button,
     type = "button",
     role = "switch",
+    attr("aria-checked", AriaBool(*key)),
+    On::new(Event::Click, Toggle(*key)),
     class = "bui-switch bui-control inline-flex \
     items-center gap-1.5 min-h-7 p-0 [border:0] [background:transparent] text-bui-muted \
     text-bui-xs cursor-pointer"
 )]
-pub struct Switch<C: Html = &'static str, A: Attrs = SignalSwitchAttrs> {
+pub struct Switch<C: Html = &'static str> {
+    #[data]
+    pub key: SignalKey<bool>,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[attr]
-    pub attrs: A,
     #[el]
     pub label: C,
-}
-
-impl<C: Html> Switch<C, SignalSwitchAttrs> {
-    pub const fn signal(key: SignalKey<bool>, label: C) -> Self {
-        Self {
-            class: "",
-            attrs: (
-                attr("aria-checked", AriaBool(key)),
-                On::new(Event::Click, Toggle(key)),
-            ),
-            label,
-        }
-    }
 }

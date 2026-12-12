@@ -53,6 +53,9 @@ pub struct SiteNav {
     #[el]
     #[default(NavLink::new(ReferenceUrl, "Reference"))]
     pub reference: NavLink<ReferenceUrl>,
+    #[el]
+    #[default(NavLink::new(crate::ui::UiUrl, "UI"))]
+    pub ui: NavLink<crate::ui::UiUrl>,
 }
 
 #[derive(Element)]

@@ -8,6 +8,7 @@ mod layout;
 mod pages;
 mod reference;
 mod ticker;
+mod ui;
 
 use axum::Router;
 use bluth::Endpoint;
@@ -22,6 +23,7 @@ pub fn app() -> Router {
     Router::new()
         .merge(Endpoint::<HomeUrl>::router(Home::get))
         .merge(Examples::router())
+        .merge(ui::router())
         .merge(Reference::router())
         .merge(assets::CATALOG.router())
         .merge(Endpoint::<TickerUrl>::router(Ticker::stream))

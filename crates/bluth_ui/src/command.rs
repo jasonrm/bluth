@@ -1,59 +1,20 @@
-use bluth::datastar::{Event, IntoAction, On, PatchElements, Target};
-use bluth::{Attrs, ClassTokens, Element, Html};
-
-use crate::modal::BackdropDismiss;
-
-#[derive(Element)]
-#[el(div, target, class = "empty:hidden")]
-pub struct CommandHost<D: Html = ()> {
-    #[data]
-    pub target: Target,
-    #[el]
-    #[default(None)]
-    pub dialog: Option<D>,
-}
-
-impl CommandHost<()> {
-    pub const fn close(target: Target) -> PatchElements<Self> {
-        PatchElements::new(Self {
-            target,
-            dialog: None,
-        })
-    }
-}
+use bluth::datastar::{Event, IntoAction, On, bind};
+use bluth::{Attrs, ClassTokens, Element, Html, SignalKey};
 
 #[derive(Element)]
 #[el(
     div,
-    class = "fixed inset-0 [z-index:65] [background:rgba(0,0,0,0.65)] \
-    [backdrop-filter:blur(4px)] flex items-start justify-center pt-[min(14vh,6rem)] px-4 pb-4"
-)]
-pub struct CommandDialog<C: Html, A: Attrs = ()> {
-    #[attr]
-    #[default(())]
-    pub backdrop_attrs: A,
-    #[attr(class)]
-    #[default("")]
-    pub backdrop_class: &'static str,
-    #[el(div, class = "w-full max-w-[36rem] max-h-[70vh] flex flex-col rounded-bui-lg border \
+    class = "mx-auto mt-[min(14vh,6rem)] w-[calc(100%_-_2rem)] max-w-[36rem] max-h-[70vh] flex flex-col rounded-bui-lg border \
         border-solid border-bui bg-bui-surface-solid text-bui-fg \
-        [box-shadow:0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden", role = "dialog", aria-modal = "true")]
-    pub content: C,
-}
-
-impl<C: Html, R: IntoAction> CommandDialog<C, On<BackdropDismiss<R>>> {
-    pub const fn dismissible(on_close: R, content: C) -> Self {
-        Self {
-            backdrop_attrs: On::new(Event::Click, BackdropDismiss(on_close)),
-            backdrop_class: "",
-            content,
-        }
-    }
-}
+        [box-shadow:0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+)]
+pub struct CommandPanel<C: Html>(pub C);
 
 #[derive(Element)]
 #[el(div, class = "flex items-center bui-border-b py-0 px-3.5")]
 pub struct CommandInput<A: Attrs = ()> {
+    #[data]
+    pub query: SignalKey<String>,
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -76,29 +37,17 @@ pub struct CommandInput<A: Attrs = ()> {
         spellcheck = "false",
         placeholder = placeholder,
         autofocus = *autofocus,
-        attrs
+        bind(*query), attrs
     )]
     #[default(())]
     pub input: (),
-}
-
-impl<A: Attrs> CommandInput<A> {
-    pub const fn bound(attrs: A, placeholder: &'static str) -> Self {
-        Self {
-            class: "",
-            placeholder: Some(placeholder),
-            autofocus: true,
-            attrs,
-            input: (),
-        }
-    }
 }
 
 #[derive(Element)]
 #[el(
     div,
     class = "flex-auto overflow-y-auto p-1.5 flex flex-col gap-1",
-    role = "listbox"
+    role = "group"
 )]
 pub struct CommandList<C: Html, A: Attrs = ()> {
     #[attr(class)]
@@ -137,7 +86,7 @@ pub struct CommandItemStyle {
 }
 
 #[derive(Element)]
-#[el(button, type = "button", role = "option")]
+#[el(button, type = "button")]
 pub struct CommandItem<C: Html = &'static str, A: Attrs = ()> {
     #[attr(class)]
     #[default]
@@ -152,12 +101,12 @@ pub struct CommandItem<C: Html = &'static str, A: Attrs = ()> {
     pub label: C,
 }
 
-impl<C: Html, A: Attrs> CommandItem<C, A> {
-    pub const fn action(attrs: A, label: C) -> Self {
+impl<C: Html, R: IntoAction> CommandItem<C, On<R>> {
+    pub const fn action(action: R, label: C) -> Self {
         Self {
             style: CommandItemStyle { selected: false },
             class: "",
-            attrs,
+            attrs: On::new(Event::Click, action),
             label,
         }
     }

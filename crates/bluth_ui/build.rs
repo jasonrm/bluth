@@ -8,6 +8,8 @@ mod button;
 mod disclosure;
 #[path = "src/form/style.rs"]
 mod form;
+#[path = "src/modal/style.rs"]
+mod modal;
 #[path = "src/table/style.rs"]
 mod table;
 #[path = "build/theme.rs"]
@@ -24,6 +26,7 @@ fn main() {
             button::RULES.into(),
             form::RULES.into(),
             disclosure::RULES.into(),
+            modal::RULES.into(),
             table::RULES.into(),
         ],
         ..AssetBuild::default()

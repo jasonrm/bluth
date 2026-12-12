@@ -1,7 +1,9 @@
+use crate::BorrowedAction;
 use std::fmt;
+use std::time::Duration;
 
-use bluth::datastar::{AttrExpr, Event, On, attr};
-use bluth::{Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey};
+use bluth::datastar::{AttrExpr, Event, IntoAction, On, attr, bind, text};
+use bluth::{AttrValue, Attrs, ClassTokens, Element, Html, SignalExpr, SignalKey};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, ClassTokens)]
 pub enum ControlSize {
@@ -35,12 +37,40 @@ impl Default for ControlStyle {
 pub type InputStyle = ControlStyle;
 pub type SelectStyle = ControlStyle;
 
+/// Text-like controls share binding and validation behavior.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum InputKind {
+    #[default]
+    Text,
+    Email,
+    Password,
+    Search,
+    Tel,
+    Url,
+}
+
+impl AttrValue for InputKind {
+    fn write_attr(&self, name: &dyn fmt::Display, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text => "text",
+            Self::Email => "email",
+            Self::Password => "password",
+            Self::Search => "search",
+            Self::Tel => "tel",
+            Self::Url => "url",
+        }
+        .write_attr(name, f)
+    }
+}
+
 #[derive(Element)]
-#[el(input, class = "placeholder:[color:var(--bui-fg-subtle)]")]
+#[el(input, bind(*value), class = "placeholder:[color:var(--bui-fg-subtle)]")]
 pub struct TextInput<A: Attrs = ()> {
+    #[data]
+    pub value: SignalKey<String>,
     #[attr(type)]
-    #[default("text")]
-    pub input_type: &'static str,
+    #[default]
+    pub kind: InputKind,
     #[attr(class)]
     #[default]
     pub style: InputStyle,
@@ -61,35 +91,45 @@ pub struct TextInput<A: Attrs = ()> {
     pub attrs: A,
 }
 
-impl<A: Attrs> TextInput<A> {
-    pub const fn bound(attrs: A, placeholder: &'static str) -> Self {
-        Self {
-            input_type: "text",
-            style: InputStyle {
-                size: ControlSize::Md,
-                full_width: true,
-            },
-            class: "",
-            placeholder: Some(placeholder),
-            autocomplete: None,
-            disabled: false,
-            attrs,
-        }
-    }
+/// The error signal also names the unique live feedback element.
+#[derive(Element)]
+#[el(label, class = "flex flex-col gap-1.5")]
+pub struct ValidatedField<L: Html, R: IntoAction> {
+    #[el(span, class = "text-bui-xs font-medium text-bui-muted")]
+    pub label: L,
+    #[data]
+    pub value: SignalKey<String>,
+    #[data]
+    pub error: SignalKey<String>,
+    #[data]
+    pub action: R,
+    #[data]
+    #[default(Duration::from_millis(300))]
+    pub debounce: Duration,
+    #[data]
+    #[default]
+    pub kind: InputKind,
+    #[data]
+    #[default(None)]
+    pub placeholder: Option<&'static str>,
+    #[data]
+    #[default]
+    pub style: ControlStyle,
+    #[el(input, type = kind, class = style, placeholder = placeholder,
+        aria-describedby = error.name, bind(*value),
+        attr("aria-invalid", Invalid(*error)),
+        On { debounce: Some(*debounce), ..On::new(Event::Input, BorrowedAction(action)) }
+    )]
+    pub input: (),
+    #[el(span, id = error.name, role = "status", class = "text-bui-xs text-bui-danger-fg empty:hidden", text(*error))]
+    pub feedback: (),
+}
 
-    pub const fn password(attrs: A, placeholder: &'static str) -> Self {
-        Self {
-            input_type: "password",
-            style: InputStyle {
-                size: ControlSize::Md,
-                full_width: true,
-            },
-            class: "",
-            placeholder: Some(placeholder),
-            autocomplete: Some("off"),
-            disabled: false,
-            attrs,
-        }
+struct Invalid(SignalKey<String>);
+
+impl SignalExpr for Invalid {
+    fn write_expr(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "String(Boolean(${}))", self.0.name)
     }
 }
 
@@ -184,9 +224,9 @@ impl<A: Attrs> Textarea<A> {
 
 #[derive(Debug, Clone, PartialEq, Eq, Element)]
 #[el(option)]
-pub struct SelectOption {
+pub struct SelectOption<V: AttrValue, L: Html> {
     #[attr(value)]
-    pub value: String,
+    pub value: V,
     #[attr(selected)]
     #[default(false)]
     pub selected: bool,
@@ -194,12 +234,12 @@ pub struct SelectOption {
     #[default(false)]
     pub disabled: bool,
     #[el]
-    pub label: String,
+    pub label: L,
 }
 
 #[derive(Element)]
 #[el(select, class = "bui-select")]
-pub struct Select<A: Attrs = ()> {
+pub struct Select<O: Html, A: Attrs = ()> {
     #[attr(id)]
     #[default(None)]
     pub id: Option<&'static str>,
@@ -219,11 +259,11 @@ pub struct Select<A: Attrs = ()> {
     #[default(())]
     pub attrs: A,
     #[el]
-    pub options: Vec<SelectOption>,
+    pub options: O,
 }
 
-impl<A: Attrs> Select<A> {
-    pub const fn bound(attrs: A, options: Vec<SelectOption>) -> Self {
+impl<O: Html, A: Attrs> Select<O, A> {
+    pub const fn bound(attrs: A, options: O) -> Self {
         Self {
             id: None,
             name: None,
@@ -245,42 +285,31 @@ impl<A: Attrs> Select<A> {
     class = "bui-checkbox inline-flex items-center gap-2 text-bui-xs text-bui-muted \
     cursor-pointer select-none"
 )]
-pub struct CheckboxField<A: Attrs = (), L: Html = String> {
+pub struct CheckboxField<L: Html> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(input, type = "checkbox", attrs)]
+    #[el(input, type = "checkbox", bind(*value))]
     #[default(())]
     pub input: (),
     #[data]
-    pub attrs: A,
+    pub value: SignalKey<bool>,
     #[el(span)]
     pub label: L,
 }
 
-impl<A: Attrs> CheckboxField<A, String> {
-    pub fn bound(attrs: A, label: impl Into<String>) -> Self {
-        Self {
-            class: "",
-            input: (),
-            attrs,
-            label: label.into(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Element)]
-#[el(p, class = "m-0 text-bui-xs text-bui-subtle")]
-pub struct FieldHint<C: Html = String>(pub C);
+#[el(span, class = "m-0 text-bui-xs text-bui-subtle")]
+pub struct FieldHint<C: Html = &'static str>(pub C);
 
 #[derive(Element)]
-#[el(div, class = "flex flex-col gap-1.5")]
+#[el(label, class = "flex flex-col gap-1.5")]
 pub struct Field<C: Html, L: Html = String, H: Html = FieldHint> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
     #[el(
-        label,
+        span,
         class = "flex items-center justify-between gap-2 text-bui-xs font-medium text-bui-muted"
     )]
     pub label: L,
@@ -289,17 +318,6 @@ pub struct Field<C: Html, L: Html = String, H: Html = FieldHint> {
     #[el]
     #[default(None)]
     pub hint: Option<H>,
-}
-
-impl<C: Html> Field<C, String, FieldHint> {
-    pub fn labeled(label: impl Into<String>, control: C) -> Self {
-        Self {
-            class: "",
-            label: label.into(),
-            control,
-            hint: None,
-        }
-    }
 }
 
 #[derive(Element)]
