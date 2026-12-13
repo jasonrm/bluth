@@ -1,5 +1,5 @@
-use bluth::datastar::text;
-use bluth::{Assign, Element, Html, Signals};
+use bluth::datastar::{Event, On, text};
+use bluth::{Assign, Element, Html, Signals, attr};
 use bluth_ui::{Button, ButtonSize, ButtonVariant, Collapsible};
 
 use super::Line;
@@ -20,14 +20,6 @@ struct EditorActions<C: Html> {
     status: (),
 }
 
-#[derive(Element)]
-struct Reset {
-    #[el(span, aria-hidden = "true", class = "text-lg")]
-    icon: &'static str,
-    #[el(span, class = "sr-only")]
-    label: &'static str,
-}
-
 fn sizes() -> impl Html {
     let buttons = [
         (ButtonSize::Xs, "Extra small"),
@@ -44,13 +36,13 @@ fn sizes() -> impl Html {
         size: ButtonSize::Icon,
         variant: ButtonVariant::Outline,
         title: Some("Reset draft"),
-        ..Button::action(
-            Assign(Draft::STATUS, "Unpublished"),
-            Reset {
-                icon: "↺",
-                label: "Reset draft",
-            },
-        )
+        ..Button::from((
+            "↺",
+            (
+                attr::aria("label", "Reset draft"),
+                On::new(Event::Click, Assign(Draft::STATUS, "Unpublished")),
+            ),
+        ))
     };
     Line((buttons, reset))
 }

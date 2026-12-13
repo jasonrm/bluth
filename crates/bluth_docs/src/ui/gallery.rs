@@ -12,7 +12,7 @@ mod surfaces;
 
 use axum::{Router, response::IntoResponse};
 use bluth::datastar::{Event, On, class_when, effect, init};
-use bluth::{Element, Endpoint, Html, RawExpr, Route, Signals, View};
+use bluth::{Element, Endpoint, Html, RawExpr, Route, Signals, View, attr};
 use bluth_ui::{PageHeader, PageHeading, SidebarLink, Switch, TextLink};
 
 use crate::highlight::RustCode;
@@ -22,6 +22,14 @@ use crate::pages::HomeUrl;
 #[derive(Route)]
 #[route(GET "/ui/gallery")]
 pub struct GalleryUrl;
+
+#[derive(Route)]
+#[route(GET "/ui/gallery/recipes/punched.rs")]
+struct PunchedUrl;
+
+async fn punched() -> &'static str {
+    include_str!("gallery/playground/punched.rs")
+}
 
 #[derive(Default, Signals)]
 struct GallerySignals {
@@ -115,10 +123,18 @@ for (const file of el.children) file.hidden = file.id !== 'rust-' + chapter"#;
 struct Listing {
     #[attr(id)]
     id: String,
+    #[el(header)]
+    header: FileHeader,
+    #[el]
+    code: RustCodeBlock,
+}
+
+#[derive(Element)]
+struct FileHeader {
     #[el(h2)]
     filename: String,
     #[el]
-    code: RustCodeBlock,
+    recipe: Option<TextLink<PunchedUrl, &'static str, attr::Attr<&'static str>>>,
 }
 
 #[derive(Element)]
@@ -240,7 +256,16 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
             .iter()
             .map(|e| Listing {
                 id: format!("rust-{}", e.id),
-                filename: format!("{}.rs", e.id),
+                header: FileHeader {
+                    filename: format!("{}.rs", e.id),
+                    recipe: (e.id == "playground").then(|| {
+                        TextLink::from((
+                            PunchedUrl,
+                            "Download punched.rs",
+                            attr::download("punched.rs"),
+                        ))
+                    }),
+                },
                 code: RustCodeBlock {
                     class: "m-0 text-xs leading-relaxed text-gray-200",
                     source: RustCode(e._source),
@@ -255,6 +280,7 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
 
 pub(super) fn router() -> Router {
     Endpoint::<GalleryUrl>::router(page)
+        .merge(Endpoint::<PunchedUrl>::router(punched))
         .merge(overlays::router())
         .merge(feedback::router())
 }

@@ -41,9 +41,15 @@ main:has(> #gallery) { max-width: 108rem; padding-block: 2rem; }
   color-scheme: dark;
 }
 .gallery-file:not([hidden]) { display: flex; flex-direction: column; height: 100%; }
-.gallery-file h2 {
-  font: 500 .8125rem var(--bui-font-mono);
-  color: #92efd5;
+.gallery-file h2 { font: 500 .8125rem var(--bui-font-mono); color: #92efd5; }
+.gallery-file header {
+  --bui-fg: #e9f2f4;
+  --bui-fg-muted: #b5c4c8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
   padding: .875rem 1rem;
   background: #151e23;
   border-bottom: 1px solid #303c42;
@@ -126,11 +132,21 @@ main:has(> #gallery) { max-width: 108rem; padding-block: 2rem; }
   background: var(--bui-primary);
   border-color: transparent;
 }
+/* Optical centering for the approval icon and its rounded end cap. */
+.gallery-approve {
+  --radius: max(calc(.5lh + .25rem), (max(var(--bui-height-md), var(--bui-touch, 0px)) - 2px) / 2);
+  --inset: calc(var(--radius) - .5lh);
+  border-radius: 9999px;
+  padding: var(--inset) calc(1em + var(--radius) * (1 - pi / 4)) var(--inset) var(--inset);
+}
+.gallery-approve > svg { width: 1lh; height: 1lh; flex: none; }
 .gallery-approve path { stroke-dasharray: 16; stroke-dashoffset: 16; }
 .gallery-approve[aria-pressed=true] path { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: no-preference) {
+  .gallery-approve:active:not(:disabled), .gallery-tool:active:not(:disabled) { scale: .95; }
+  .gallery-approve, .gallery-tool { transition: scale 150ms ease-out, background-color 120ms ease; }
   .gallery-approve path { transition: stroke-dashoffset 220ms ease-out; }
-  .gallery-approve[aria-pressed=true] svg, #playground .bui-check-card > input:checked {
+  .gallery-approve[aria-pressed=true] svg, #playground .punched > input:checked {
     animation: gallery-confirm .32s ease-out;
   }
   @keyframes gallery-confirm {

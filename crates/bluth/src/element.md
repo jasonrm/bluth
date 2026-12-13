@@ -13,6 +13,32 @@ assert_eq!(
 );
 ```
 
+When a named struct has defaults, `new` takes its required fields in declaration
+order. If exactly one type parameter is omitted by `new`, defaults to `()`, and
+appears only as the type of one defaulted field, `From` also accepts the required
+values followed by that field. This lets the caller supply typed attributes or
+content without spelling out every default. `#[el(no_new)]` opts out of both.
+
+```rust
+use bluth::{Attrs, Element, attr};
+
+#[derive(Element)]
+#[el(button, type = "button")]
+struct Action<A: Attrs = ()> {
+    #[attr]
+    #[default(())]
+    attrs: A,
+    #[el]
+    label: &'static str,
+    #[attr(disabled)]
+    #[default(false)]
+    disabled: bool,
+}
+let plain = Action::new("Save");
+let labeled = Action { disabled: true, ..Action::from(("Save", attr::title("Save draft"))) };
+assert!(labeled.to_string().contains(r#"title="Save draft""#));
+```
+
 Compile-time contracts:
 
 Named field missing explicit role:

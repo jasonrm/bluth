@@ -1,6 +1,6 @@
 use axum::{Router, http::StatusCode, response::IntoResponse};
-use bluth::datastar::{On, PatchSignals, SseEvents};
-use bluth::{Element, Endpoint, Html, Route, RouteParams, Signal, Signals};
+use bluth::datastar::{On, PatchSignals, SseEvents, signals};
+use bluth::{Element, Endpoint, Html, Route, RouteParams, Signal, Signals, attr::class, el};
 use bluth_ui::{
     Button, CardTitle, CommandGroup, CommandItem, CommandPanel, Dialog, Field, Popover,
     PopoverAlign, Select, SelectOption, Sheet, SheetBody, SheetFooter, SheetHeader, SheetSide,
@@ -40,19 +40,6 @@ struct Options {
     width: String,
     query: String,
 }
-
-#[derive(Element)]
-#[el(div, class = "flex flex-col gap-4")]
-struct Controls<C: Html> {
-    #[attr(signals)]
-    options: Options,
-    #[el]
-    content: C,
-}
-
-#[derive(Element)]
-#[el(div, class = "flex flex-wrap items-end gap-3")]
-struct SheetControls<C: Html>(C);
 
 type Action<R> = Button<&'static str, On<R>>;
 type Command = CommandItem<&'static str, On<AlertsUrl>>;
@@ -118,21 +105,26 @@ pub(super) fn preview() -> impl Html {
             SelectOption::new("full", "Full width"),
         ),
     );
-    Controls {
-        options: Options {
-            width: "md".into(),
-            ..Options::default()
-        },
-        content: (
+    let options = Options {
+        width: "md".into(),
+        ..Options::default()
+    };
+    let controls = el::div(
+        class("flex flex-wrap items-end gap-3"),
+        (
+            Field::new("Sheet width", width),
+            Button::action(OpenUrl, "Open sheet"),
+        ),
+    );
+    el::div(
+        (class("flex flex-col gap-4"), signals(options)),
+        (
             Line((alerts, placement)),
-            SheetControls((
-                Field::new("Sheet width", width),
-                Button::action(OpenUrl, "Open sheet"),
-            )),
+            controls,
             Details::DIALOG,
             Details::COMMANDS,
         ),
-    }
+    )
 }
 
 async fn open(Signal(options): Signal<Options>) -> Result<impl IntoResponse, StatusCode> {

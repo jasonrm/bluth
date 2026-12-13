@@ -236,7 +236,7 @@ pub const UTILITIES: &[(&str, &str)] = &[
 ];
 
 pub const SHARED: &str = r#"
-.bui-focus:focus-visible {
+.bui-focus:focus-visible, :where(.bui-checkbox > input):focus-visible {
   outline: 2px solid var(--bui-ring);
   outline-offset: var(--bui-focus-offset, 2px);
 }

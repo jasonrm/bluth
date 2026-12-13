@@ -1,6 +1,6 @@
-use bluth::datastar::{Event, On, attr, bind, class_when, show, text};
-use bluth::{Element, Html, Not, SignalKey, Signals, Toggle};
-use bluth_ui::{AriaBool, CheckboxCard, Skeleton, SkeletonShape, Toolbar, Tooltip};
+use bluth::datastar::{bind, class_when, show, signals, text};
+use bluth::{Element, Html, Not, SignalKey, Signals, attr::class, el};
+use bluth_ui::{CheckboxField, Pressed, Skeleton, SkeletonShape, Toolbar, Tooltip};
 
 #[derive(Default, Signals)]
 struct Note {
@@ -22,18 +22,8 @@ impl Note {
 }
 
 #[derive(Element)]
-#[el(div, class = "flex flex-col gap-4")]
-struct Editor<C: Html> {
-    #[attr(signals)]
-    #[default(Note { charts: true, ..Note::default() })]
-    signals: Note,
-    #[el]
-    content: C,
-}
-
-#[derive(Element)]
 #[el(button, type = "button", class = "gallery-tool bui-focus",
-    attr("aria-pressed", AriaBool(*key)), On::new(Event::Click, Toggle(*key)))]
+    Pressed(*key))]
 struct Tool {
     #[data]
     key: SignalKey<bool>,
@@ -75,9 +65,8 @@ struct Extra {
 #[el(
     button,
     type = "button",
-    class = "gallery-approve bui-control bui-pill bui-focus",
-    attr("aria-pressed", AriaBool(Note::APPROVED)),
-    On::new(Event::Click, Toggle(Note::APPROVED))
+    class = "gallery-approve bui-control bui-focus",
+    Pressed(Note::APPROVED)
 )]
 struct Approval {
     #[el(svg, viewBox = "0 0 20 20", aria-hidden = "true", fill = "none", stroke = "currentColor", stroke-width = "2")]
@@ -122,13 +111,13 @@ struct Receipt {
 }
 
 pub(super) fn preview() -> impl Html {
-    let tool = |key, label, icon, class| {
+    let tool = |key, label, icon, style| {
         Tooltip::new(
             Tool {
                 key,
                 label,
                 icon,
-                class,
+                class: style,
             },
             label,
         )
@@ -149,43 +138,44 @@ pub(super) fn preview() -> impl Html {
             Group(tool(Note::HIGHLIGHT, "Highlight", "A", "note-underline")),
         ),
     );
-    let cards = Extras((
-        CheckboxCard::new(
-            Note::CHARTS,
-            Extra {
-                title: "Charts",
-                detail: "Include trends",
+    let cards = Extras(
+        [
+            (Note::CHARTS, "Charts", "Include trends"),
+            (Note::COMMENTS, "Comments", "Include replies"),
+        ]
+        .map(|(key, title, detail)| CheckboxField {
+            class: "punched",
+            ..CheckboxField::new(key, Extra { title, detail })
+        }),
+    );
+    let note = Note {
+        charts: true,
+        ..Note::default()
+    };
+    el::div(
+        (class("flex flex-col gap-4"), signals(note)),
+        (
+            toolbar,
+            Message("The weekly report is ready."),
+            cards,
+            Approval {
+                icon: Check::new(),
+                label: "Approve",
             },
-        ),
-        CheckboxCard::new(
-            Note::COMMENTS,
-            Extra {
-                title: "Comments",
-                detail: "Include replies",
-            },
-        ),
-    ));
-    Editor::new((
-        toolbar,
-        Message("The weekly report is ready."),
-        cards,
-        Approval {
-            icon: Check::new(),
-            label: "Approve",
-        },
-        Receipt::new("Approved", "With charts", "With comments"),
-        Placeholder {
-            avatar: Skeleton {
-                shape: SkeletonShape::Circle,
-                ..Skeleton::default()
-            },
-            lines: (
-                Skeleton::default(),
-                Skeleton {
-                    class: "max-w-[60%]",
+            Receipt::new("Approved", "With charts", "With comments"),
+            Placeholder {
+                avatar: Skeleton {
+                    shape: SkeletonShape::Circle,
                     ..Skeleton::default()
                 },
-            ),
-        },
-    ))
+                lines: (
+                    Skeleton::default(),
+                    Skeleton {
+                        class: "max-w-[60%]",
+                        ..Skeleton::default()
+                    },
+                ),
+            },
+        ),
+    )
 }

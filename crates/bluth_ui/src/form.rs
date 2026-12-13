@@ -286,41 +286,37 @@ pub struct Select<O: Html, A: Attrs = ()> {
     pub options: O,
 }
 
+/// A native checkbox and its full clickable label. `class` styles the label,
+/// `attrs` extends the input, and `label` is non-interactive phrasing content.
+/// The direct children are always the input and its adjacent content span.
+///
+/// ```
+/// use bluth::{SignalKey, attr};
+/// use bluth_ui::CheckboxField;
+/// let charts = CheckboxField {
+///     class: "report-option",
+///     ..CheckboxField::from((SignalKey::new("charts"), "Include charts", attr::name("charts")))
+/// };
+/// assert!(charts.to_string().contains("name=\"charts\""));
+/// ```
 #[derive(Element)]
-#[el(
-    label,
-    class = "bui-checkbox bui-xs inline-flex items-center gap-2 text-bui-xs text-bui-muted \
-    cursor-pointer select-none"
-)]
-pub struct CheckboxField<L: Html> {
+#[el(label, class = "bui-checkbox bui-xs")]
+pub struct CheckboxField<L: Html = &'static str, A: Attrs = ()> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(input, type = "checkbox", bind(*value), class = "bui-focus")]
-    #[default(())]
-    pub input: (),
     #[data]
     pub value: SignalKey<bool>,
-    #[el(span)]
-    pub label: L,
-}
-
-/// A native checkbox with an entire card as its label. Supply phrasing content.
-#[derive(Element)]
-#[el(label, class = "bui-check-card")]
-pub struct CheckboxCard<C: Html> {
-    #[data]
-    pub value: SignalKey<bool>,
-    #[attr(class)]
-    #[default("")]
-    pub class: &'static str,
     #[data]
     #[default(false)]
     pub disabled: bool,
-    #[el(input, type = "checkbox", bind(*value), disabled = *disabled)]
-    pub check: (),
+    #[data]
+    #[default(())]
+    pub attrs: A,
+    #[el(input, type = "checkbox", bind(*value), disabled = *disabled, attrs)]
+    pub input: (),
     #[el(span)]
-    pub content: C,
+    pub label: L,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Element)]

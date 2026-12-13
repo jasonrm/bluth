@@ -5,7 +5,7 @@ use std::{fmt, str::FromStr, time::Duration};
 use axum::{Router, http::StatusCode, response::IntoResponse};
 use bluth::datastar::{
     ActionOptions, ActionRequest, AsyncSse, Deferred, KeyedTarget, LoadTrigger, PatchElements,
-    PatchSignals, SignalFilter, SseSink, Target, attr, init, text,
+    PatchSignals, SignalFilter, SseSink, Target, attr, init, signals, text,
 };
 use bluth::{Element, Endpoint, Html, Route, RouteParams, Signal, SignalExpr, Signals, View};
 use bluth_ui::{
@@ -256,16 +256,6 @@ impl PageUrl {
     }
 }
 
-#[derive(Element)]
-#[el(section, class = "ui-example max-w-3xl mx-auto", init(ProgressUrl))]
-struct Workspace<C: Html> {
-    #[attr(signals)]
-    #[default]
-    signals: Jobs,
-    #[el]
-    body: C,
-}
-
 // While review is in flight, keep the submitted selection stable. Live progress
 // still updates the rows without replacing this fieldset.
 #[derive(Element)]
@@ -316,12 +306,17 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
             },
         )
     };
+    let content = (
+        CardHeader::new(CardTitle("Import jobs"), actions),
+        CardContent::new(JobResults(results)),
+    );
+    let attrs = (signals(Jobs::default()), init(ProgressUrl));
     view.page(
         "Import jobs",
-        Workspace::new(Card::new((
-            CardHeader::new(CardTitle("Import jobs"), actions),
-            CardContent::new(JobResults(results)),
-        ))),
+        Card {
+            class: "ui-example max-w-3xl mx-auto",
+            ..Card::from((content, attrs))
+        },
     )
 }
 

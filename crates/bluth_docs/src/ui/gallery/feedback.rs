@@ -122,15 +122,14 @@ async fn export(Signal(export): Signal<Export>) -> impl IntoResponse {
         1 => "Export complete.".to_owned(),
         n => format!("Export {n} complete."),
     };
+    let dismiss = Button {
+        size: ButtonSize::Sm,
+        variant: ButtonVariant::Outline,
+        ..Button::action(DismissUrl, "Dismiss")
+    };
     let toast = Toast {
         variant: AlertVariant::Success,
-        action: Button {
-            size: ButtonSize::Sm,
-            variant: ButtonVariant::Outline,
-            ..Button::action(DismissUrl, "Dismiss")
-        },
-        class: "",
-        content: ToastContent::new(message),
+        ..Toast::from((ToastContent::new(message), dismiss))
     };
     SseEvents((
         PatchSignals::new((Export::COMPLETED, completed)),

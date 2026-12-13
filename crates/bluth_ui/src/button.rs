@@ -88,6 +88,21 @@ impl<C: Html, R: IntoAction> Button<C, On<R>> {
     }
 }
 
+/// Bind a native toggle button's pressed state and click action to one signal.
+/// Use as `Button::from((label, Pressed(key)))` or directly
+/// in `#[el(button, type = "button", Pressed(*key))]` for custom controls.
+pub struct Pressed(pub SignalKey<bool>);
+
+impl Attrs for Pressed {
+    fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        (
+            attr("aria-pressed", AriaBool(self.0)),
+            On::new(Event::Click, Toggle(self.0)),
+        )
+            .write_attrs(f)
+    }
+}
+
 /// Attach to the element initiating the request. Datastar owns the indicator's lifetime.
 pub struct Pending(pub SignalKey<bool>);
 

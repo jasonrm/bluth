@@ -289,16 +289,50 @@ are checked directly rather than inferred from screenshots.
   children are groups; CSS gap rules draw dividers, with vertical separators
   between groups on browsers without gap rules. Wrap a named control in
   `Tooltip::new(control, "Hint")` for a short pointer or keyboard hint.
-- `CheckboxCard::new(key, content)` uses a native checkbox and a full-card label.
-  Use non-interactive phrasing content. The corner cut scales with
-  `--bui-check-size` and `--bui-check-gap`; browsers without rounded polygons
-  use a circular mask for the cutout.
-- Use the `bui-pill` class on a button with a direct SVG and a span for its
-  label. The icon sits concentrically at either end, with optical padding at the
-  text edge.
 - `Skeleton` shapes share a viewport-sized shimmer. Override `--bui-skeleton`
   and `--bui-skeleton-highlight` for custom colors. Reduced motion keeps the
   placeholders still.
+
+## Extending a component
+
+Start with the behavior you need. A checkbox that looks like a card is still a
+`CheckboxField`. Its `class` goes on the clickable label, and its two direct
+children are a native input and a span containing your phrasing content. The
+default layout uses low-specificity CSS so an application class can replace it.
+
+```rust
+let charts = CheckboxField {
+    class: "punched",
+    ..CheckboxField::new(Note::CHARTS, "Include charts")
+};
+```
+
+For the playground’s hole-punched edge, use **Download punched.rs** in the
+playground’s Rust pane or copy
+[`punched.rs`](crates/bluth_docs/src/ui/gallery/playground/punched.rs) next to
+your `build.rs`. Declare `mod punched;` and use
+`append_css: vec![bluth_ui::STYLESHEET.into(), punched::RULES.into()]`
+in the asset build below. The recipe includes the WebKit fallback, keyboard
+focus and forced-color handling. Adjust `--punch-size` and `--punch-gap` locally.
+Neither this treatment nor the approval button's pill geometry is in the
+library stylesheet.
+
+For extra **typed attributes**, pass the usual `new` arguments and then the
+attributes as one tuple to `from`. Set ordinary options by struct update:
+
+```rust
+let charts = CheckboxField {
+    class: "punched",
+    ..CheckboxField::from((Note::CHARTS, "Include charts", attr::name("charts")))
+};
+let bold = Button::from(("Bold", Pressed(Note::BOLD)));
+```
+
+Use a tuple of attributes for multiple additions. `Pressed` pairs `aria-pressed`
+with the click action. It works equally well on your own
+`#[el(button, type = "button", Pressed(*key))]` without adopting button styling.
+The [playground](crates/bluth_docs/src/ui/gallery/playground.rs) shows both
+approaches. Native controls keep keyboard handling and signal binding.
 
 ## Styling bluth_ui
 

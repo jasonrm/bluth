@@ -113,6 +113,35 @@ test("tools support keyboard navigation; the card and pill update the report", a
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });
 
+test("punched options reuse native checkbox labels without changing ordinary fields", async ({ page }) => {
+  await page.goto("/ui/gallery#playground");
+  const link = page.getByRole("link", { name: "Download punched.rs" });
+  await expect(link).toHaveAttribute("download", "punched.rs");
+  const recipe = await page.request.get((await link.getAttribute("href"))!);
+  expect(recipe.ok()).toBe(true);
+  expect(await recipe.text()).toContain("pub const RULES:");
+  const charts = page.getByRole("checkbox", { name: /Charts/ });
+  const comments = page.getByRole("checkbox", { name: /Comments/ });
+  await expect(charts).toBeChecked();
+  await page.getByText("Include trends", { exact: true }).click();
+  await expect(charts).not.toBeChecked();
+  await charts.focus();
+  await page.keyboard.press("Tab");
+  await expect(comments).toBeFocused();
+  await expect(page.locator("label.punched").last()).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Space");
+  await expect(comments).toBeChecked();
+  const shape = await comments.evaluate(input => {
+    const panel = getComputedStyle(input.nextElementSibling!);
+    return panel.maskImage.includes("radial-gradient") || panel.getPropertyValue("border-shape").includes("polygon");
+  });
+  expect(shape).toBe(true);
+  await page.locator("#forms summary").filter({ hasText: "Compare input types" }).click();
+  const plain = page.getByRole("checkbox", { name: "Include column headings" });
+  await expect(plain).not.toHaveCSS("appearance", "none");
+  await expect(plain).toHaveCSS("position", "static");
+});
+
 test("skeletons share viewport geometry and respect reduced motion", async ({ page }) => {
   await page.goto("/ui/gallery#playground");
   await page.emulateMedia({ reducedMotion: "reduce" });

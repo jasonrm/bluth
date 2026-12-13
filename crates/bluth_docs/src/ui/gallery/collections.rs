@@ -1,18 +1,10 @@
-use bluth::{Assign, Element, Html, Signals};
+use bluth::datastar::signals;
+use bluth::{Assign, Html, Signals, attr::class, el};
 use bluth_ui::{BulkActions, Button, DataTable, Row, Selection, Td, Th};
 
 #[derive(Default, Signals)]
 struct Exports {
     selected: Vec<u32>,
-}
-
-#[derive(Element)]
-#[el(div, class = "flex flex-col gap-3")]
-struct Results<C: Html> {
-    #[attr(signals)]
-    exports: Exports,
-    #[el]
-    content: C,
 }
 
 pub(super) fn preview() -> impl Html {
@@ -34,8 +26,8 @@ pub(super) fn preview() -> impl Html {
         Assign(Exports::SELECTED, Vec::<u32>::new()),
         "Clear selection",
     );
-    Results {
-        exports: Exports::default(),
-        content: (table, BulkActions::new(Exports::SELECTED, clear)),
-    }
+    el::div(
+        (class("flex flex-col gap-3"), signals(Exports::default())),
+        (table, BulkActions::new(Exports::SELECTED, clear)),
+    )
 }

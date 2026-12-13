@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
@@ -609,7 +609,10 @@ fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStre
     let Fields::Named(named) = fields else {
         for field in fields {
             if let Some(a) = field.attrs.iter().find(|a| a.path().is_ident("default")) {
-                return Err(err(a.span(), "#[default(...)] is only supported on named struct fields"));
+                return Err(err(
+                    a.span(),
+                    "#[default(...)] is only supported on named struct fields",
+                ));
             }
         }
         return Ok(TokenStream::new());
@@ -654,38 +657,23 @@ fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStre
         .filter(|e| e.default_expr.is_none())
         .collect();
 
-    // Collect type params mentioned in required fields.
-    let all_type_params: HashSet<&Ident> = input
-        .generics
-        .params
-        .iter()
-        .filter_map(|p| match p {
-            GenericParam::Type(tp) => Some(&tp.ident),
-            _ => None,
-        })
-        .collect();
-    let mut req_type_params: HashSet<&Ident> = HashSet::new();
-    for param in &all_type_params {
-        let mut single = HashSet::new();
-        single.insert(*param);
-        if required.iter().any(|r| type_mentions_param(r.ty, &single)) {
-            req_type_params.insert(*param);
-        }
-    }
-
-    // For generic type params NOT used in required fields that have a default type (`A = ()`),
-    // fix them to their default type in the `impl` for `new` so callers need zero turbofish!
+    // Only specialize a generic when no required argument can infer it.
     let mut impl_params: Vec<GenericParam> = Vec::new();
     let mut ty_args: Vec<TokenStream> = Vec::new();
-    let mut substituted: HashMap<&Ident, &Type> = HashMap::new();
+    let mut substituted = Vec::new();
 
     for param in &input.generics.params {
         match param {
             GenericParam::Type(tp) => {
-                if !req_type_params.contains(&tp.ident)
-                    && let Some((_, default_ty)) = &tp.default
+                if let Some((_, default_ty)) = &tp.default
+                    && {
+                        let param = HashSet::from([&tp.ident]);
+                        !required
+                            .iter()
+                            .any(|field| type_mentions_param(field.ty, &param))
+                    }
                 {
-                    substituted.insert(&tp.ident, default_ty);
+                    substituted.push((&tp.ident, default_ty));
                     ty_args.push(quote!(#default_ty));
                     continue;
                 }
@@ -729,20 +717,53 @@ fn synthesize_new(input: &DeriveInput, fields: &Fields) -> syn::Result<TokenStre
         let ty = f.ty;
         quote!(#ident: #ty)
     });
-    let field_inits = entries.iter().map(|e| {
-        let ident = e.ident;
-        match &e.default_expr {
-            Some(expr) => quote!(#ident: #expr),
-            None => quote!(#ident),
-        }
-    });
+    let initializer = |slot: Option<&Ident>| {
+        let fields = entries.iter().map(|field| {
+            let id = field.ident;
+            match &field.default_expr {
+                Some(expr) if slot != Some(id) => quote!(#id: #expr),
+                _ => quote!(#id),
+            }
+        });
+        quote!(Self { #(#fields),* })
+    };
+    let plain = initializer(None);
 
-    let _ = substituted;
+    // Struct update cannot change the type of a field: ..Button::new(label)
+    // fixes A to (). For one optional generic slot, take its concrete value
+    // after the usual required arguments, leaving all other defaults intact.
+    let mut from = TokenStream::new();
+    if let [(param, default)] = substituted.as_slice()
+        && is_unit_type(default)
+    {
+        let params = HashSet::from([*param]);
+        let mut uses = entries
+            .iter()
+            .filter(|e| type_mentions_param(e.ty, &params));
+        if let (Some(slot), None) = (uses.next(), uses.next())
+            && let Type::Path(path) = slot.ty
+            && path.path.is_ident(*param)
+        {
+            let (generics, args, bounds) = input.generics.split_for_impl();
+            let fields = required.iter().copied().chain([slot]);
+            let names = fields.clone().map(|field| field.ident);
+            let types: Vec<_> = fields.map(|field| field.ty).collect();
+            let extended = initializer(Some(slot.ident));
+            from = quote! {
+                impl #generics ::core::convert::From<(#(#types,)*)> for #name #args #bounds {
+                    fn from((#(#names,)*): (#(#types,)*)) -> Self {
+                        #extended
+                    }
+                }
+            };
+        }
+    }
     Ok(quote! {
+        #from
         impl #impl_generics #name #ty_generics #where_clause {
             #[allow(dead_code)]
             #vis fn new(#(#req_args),*) -> Self {
-                Self { #(#field_inits),* }
+                #plain
             }
         }
     })

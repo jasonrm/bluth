@@ -25,22 +25,42 @@ struct FormSignals {
 }
 
 #[test]
-fn toolbar_hints_and_checkbox_cards_preserve_native_controls() {
+fn toolbar_hints_and_pressed_state_compose_with_native_buttons() {
     let tool = Tooltip::new(Button::new("Export"), "Export <file>");
     let toolbar = Toolbar::new("File actions", tool).to_string();
     assert!(toolbar.contains(r#"role="toolbar""#));
     assert!(toolbar.contains(r#"aria-label="File actions""#));
     assert!(toolbar.contains(r#"role="tooltip">Export &lt;file&gt;"#));
 
-    let card = CheckboxCard {
+    let toggle = Button::from(("Raw text", Pressed(FormSignals::RAW_MODE))).to_string();
+    assert!(toggle.contains(r#"data-attr:aria-pressed="String($rawMode)""#));
+    assert!(toggle.contains(r#"data-on:click="$rawMode = !$rawMode""#));
+}
+
+#[test]
+fn checkbox_presentation_and_input_attributes_are_independent() {
+    let field = CheckboxField {
+        class: "report-option",
         disabled: true,
-        ..CheckboxCard::new(FormSignals::ENABLED, "Include charts")
+        ..CheckboxField::from((
+            FormSignals::ENABLED,
+            "Charts & comments",
+            (
+                bluth::attr::name("charts"),
+                bluth::attr::aria("describedby", "summary"),
+            ),
+        ))
     }
     .to_string();
-    assert!(card.starts_with("<label"));
-    assert!(card.contains(r#"<input type="checkbox""#));
-    assert!(card.contains(r#"data-bind="enabled""#));
-    assert!(card.contains(" disabled"));
+    assert!(
+        field.starts_with(
+            r#"<label class="bui-checkbox bui-xs report-option"><input type="checkbox""#
+        )
+    );
+    assert!(field.contains(r#"data-bind="enabled""#));
+    assert!(field.contains(" disabled"));
+    assert!(field.contains(r#"name="charts" aria-describedby="summary""#));
+    assert!(field.ends_with("><span>Charts &amp; comments</span></label>"));
 }
 
 #[test]
@@ -53,10 +73,9 @@ fn generated_stylesheet_covers_theme_states_and_motion_without_preflight() {
         ".bui-focus:focus-visible",
         ".gap-2{gap:0.5rem",
         ".bui-dialog::backdrop",
-        ".bui-check-card",
+        ".bui-checkbox",
         ".bui-toolbar",
         ".bui-hint",
-        ".bui-control.bui-pill",
         "@keyframes bui-shimmer",
         ".bui-switch[aria-checked=\"true\"]::before",
         "@media (prefers-reduced-motion:reduce)",
@@ -64,6 +83,9 @@ fn generated_stylesheet_covers_theme_states_and_motion_without_preflight() {
         assert!(STYLESHEET.contains(rule), "missing {rule}");
     }
     assert!(!STYLESHEET.contains("*,::before,::after"));
+    assert!(!STYLESHEET.contains("border-shape:"));
+    assert!(!STYLESHEET.contains(".punched"));
+    assert!(!STYLESHEET.contains(".bui-pill"));
 }
 
 #[test]
