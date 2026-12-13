@@ -10,7 +10,7 @@ mod overlays;
 mod surfaces;
 
 use axum::{Router, response::IntoResponse};
-use bluth::datastar::{class_when, effect};
+use bluth::datastar::{Event, On, class_when, effect, init};
 use bluth::{Element, Endpoint, Html, RawExpr, Route, Signals, View};
 use bluth_ui::{Collapsible, PageHeader, PageHeading, SidebarLink, Switch, TextLink};
 
@@ -47,15 +47,29 @@ struct Gallery<C: Html> {
 }
 
 #[derive(Element)]
-#[el(nav, aria-label = "Gallery sections", class = "flex flex-wrap md:flex-col gap-1 self-start md:sticky md:top-6")]
+#[el(nav, aria-label = "Gallery sections",
+    init(RawExpr(Index::LOCATION)),
+    On { window: true, ..On::new(Event::Custom("hashchange"), RawExpr(Index::LOCATION)) }, class = "flex flex-wrap md:flex-col gap-1 self-start md:sticky md:top-6")]
 struct Index(Vec<SidebarLink<&'static str>>);
+
+impl Index {
+    const LOCATION: &'static str = r#"
+for (const link of el.querySelectorAll('a')) {
+  if (link.hash === location.hash) link.setAttribute('aria-current', 'location')
+  else link.removeAttribute('aria-current')
+}"#;
+}
 
 #[derive(Element)]
 #[el(div, class = "min-w-0 flex flex-col gap-12")]
 struct Sections<C: Html>(C);
 
 #[derive(Element)]
-#[el(section, class = "min-w-0 flex flex-col gap-3 scroll-mt-6")]
+#[el(
+    section,
+    tabindex = "-1",
+    class = "min-w-0 flex flex-col gap-3 scroll-mt-6"
+)]
 struct Example<C: Html> {
     #[attr(id)]
     id: &'static str,
@@ -150,7 +164,7 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
         Example {
             id: "overlays",
             title: "Overlays",
-            description: "Compare a local popover with a server-patched sheet. Press Escape to return to the trigger.",
+            description: "Choose a side and width, then open the sheet. Try Alert commands and press Escape to return one layer at a time.",
             preview: overlays::preview(),
             source: source(include_str!("gallery/overlays.rs")),
         },

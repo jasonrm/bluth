@@ -4,10 +4,17 @@ use bluth::datastar::{Event, IntoAction, On, bind, effect};
 use bluth::{Attrs, Element, Html, RawExpr, SignalExpr, SignalKey};
 
 // Keep real button focus and native Tab/Enter handling. Do not steal editing
-// keys from the search input or intercept an IME confirmation.
+// keys from the search input or intercept an IME confirmation. A nonempty
+// search input otherwise consumes Escape before the dialog sees it.
 const NAVIGATION: &str = r#"
-if (!evt.isComposing && !evt.altKey && !evt.ctrlKey && !evt.metaKey && !evt.shiftKey &&
-    ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'].includes(evt.key)) {
+const plain = !evt.isComposing && !evt.altKey && !evt.ctrlKey && !evt.metaKey && !evt.shiftKey;
+if (plain && evt.key === 'Escape' && evt.target.matches('input[type=search]') && evt.target.value) {
+  const dialog = el.closest('dialog[open]');
+  if (dialog?.requestClose) {
+    evt.preventDefault();
+    dialog.requestClose();
+  }
+} else if (plain && ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'].includes(evt.key)) {
   const input = el.querySelector('input[type=search]');
   const items = [...el.querySelectorAll('.bui-command:enabled')].filter(item => item.getClientRects().length);
   const index = items.indexOf(evt.target);

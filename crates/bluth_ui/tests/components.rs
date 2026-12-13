@@ -268,7 +268,7 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
     assert!(html.contains("Policy updated."));
     assert!(ToastSlot::<&str>::new(Target::new("app-toast")).patch(None)
         .to_string()
-        .contains(r#"<div id="app-toast" class="fixed bottom-5 left-1/2 [transform:translateX(-50%)] [z-index:70] [max-width:min(32rem,calc(100vw_-_2rem))] pointer-events-none empty:hidden"></div>"#));
+        .contains(r#"<div id="app-toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 left-1/2 [transform:translateX(-50%)] [z-index:70] [max-width:min(32rem,calc(100vw_-_2rem))] pointer-events-none"></div>"#));
 }
 
 #[test]

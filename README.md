@@ -261,7 +261,14 @@ Compare dark and light themes, change control sizing, and try the examples witho
 leaving the page. Each **View Rust source** disclosure embeds the actual
 [preview module](crates/bluth_docs/src/ui/gallery) compiled into the docs app.
 Expand the comparisons under Actions, Forms and Feedback to exercise button sizes,
-input validation and alert variants. The Applications section links to settings,
+input validation and alert variants. In [Overlays](http://127.0.0.1:9123/ui/gallery#overlays),
+choose a sheet width and placement, then open **Alert commands**. Arrow keys skip
+disabled commands. Escape returns to the sheet, then to the original trigger.
+In Feedback, simulate a second export before dismissing the first. Mount an empty
+`ToastSlot` before patching it: the slot owns the polite live region, while
+`Toast` supplies the message and optional action.
+
+The Applications section links to settings,
 subscription management and live jobs.
 
 The Playwright suite in `e2e/variants.spec.ts` attaches screenshots of these

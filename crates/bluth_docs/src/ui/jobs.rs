@@ -5,12 +5,12 @@ use std::{fmt, str::FromStr, time::Duration};
 use axum::{Router, http::StatusCode, response::IntoResponse};
 use bluth::datastar::{
     ActionOptions, ActionRequest, AsyncSse, Deferred, KeyedTarget, LoadTrigger, PatchElements,
-    PatchSignals, SignalFilter, SseSink, Target, init, text,
+    PatchSignals, SignalFilter, SseSink, Target, attr, init, text,
 };
 use bluth::{Element, Endpoint, Html, Route, RouteParams, Signal, SignalExpr, Signals, View};
 use bluth_ui::{
     BulkActions, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader, CardTitle,
-    DataTable, LoadingState, Pager, Selection, SortDirection, SortHeader, Td, Th,
+    DataTable, LoadingState, Pager, Pending, Selection, SortDirection, SortHeader, Td, Th,
 };
 
 use crate::layout::AppLayout;
@@ -40,6 +40,7 @@ struct ReviewUrl {
 struct Jobs {
     selected: Vec<u32>,
     reviewed: Vec<u32>,
+    reviewing: bool,
     progress: [u8; 8],
 }
 
@@ -264,17 +265,25 @@ struct Workspace<C: Html> {
     body: C,
 }
 
+// While review is in flight, keep the submitted selection stable. Live progress
+// still updates the rows without replacing this fieldset.
+#[derive(Element)]
+#[el(fieldset, aria-label = "Job results", class = "m-0 min-w-0 p-0 [border:0]", attr("disabled", Jobs::REVIEWING))]
+struct JobResults<C: Html>(C);
+
 async fn page(view: View<AppLayout>) -> impl IntoResponse {
     let actions = BulkActions::new(
         Jobs::SELECTED,
         (
             Button {
                 size: ButtonSize::Sm,
+                pending: Some(Pending(Jobs::REVIEWING)),
                 ..Button::action(ReviewUrl { reviewed: true }, "Mark reviewed")
             },
             Button {
                 size: ButtonSize::Sm,
                 variant: ButtonVariant::Outline,
+                pending: Some(Pending(Jobs::REVIEWING)),
                 ..Button::action(ReviewUrl { reviewed: false }, "Reopen")
             },
         ),
@@ -295,7 +304,7 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
         "Import jobs",
         Workspace::new(Card::new((
             CardHeader::new(CardTitle("Import jobs"), actions),
-            CardContent::new(results),
+            CardContent::new(JobResults(results)),
         ))),
     )
 }

@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use axum::{Router, response::IntoResponse};
-use bluth::datastar::{On, Target};
-use bluth::{Element, Endpoint, Html, Route, Signals};
+use bluth::datastar::{On, PatchSignals, SseEvents, Target};
+use bluth::{Element, Endpoint, Html, Route, Signal, Signals};
 use bluth_ui::{
     Alert, AlertVariant, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Collapsible,
     EmptyState, LoadingState, Pending, Toast, ToastContent, ToastSlot,
@@ -21,6 +21,7 @@ struct DismissUrl;
 #[derive(Default, Signals)]
 struct Export {
     exporting: bool,
+    completed: u32,
 }
 
 type Dismiss = Button<&'static str, On<DismissUrl>>;
@@ -35,11 +36,11 @@ struct Download {
     action: Button<&'static str, On<ExportUrl>>,
     #[el]
     #[default(Download::SLOT)]
-    toast: ToastSlot<&'static str, Dismiss>,
+    toast: ToastSlot<String, Dismiss>,
 }
 
 impl Download {
-    const SLOT: ToastSlot<&'static str, Dismiss> = ToastSlot {
+    const SLOT: ToastSlot<String, Dismiss> = ToastSlot {
         target: Target::new("export-toast"),
         class: "w-max",
         toast: None,
@@ -114,9 +115,14 @@ pub(super) fn preview() -> impl Html {
     )
 }
 
-async fn export() -> impl IntoResponse {
+async fn export(Signal(export): Signal<Export>) -> impl IntoResponse {
     tokio::time::sleep(Duration::from_millis(650)).await;
-    Download::SLOT.patch(Some(Toast {
+    let completed = export.completed.saturating_add(1);
+    let message = match completed {
+        1 => "Export complete.".to_owned(),
+        n => format!("Export {n} complete."),
+    };
+    let toast = Toast {
         variant: AlertVariant::Success,
         action: Button {
             size: ButtonSize::Sm,
@@ -124,8 +130,12 @@ async fn export() -> impl IntoResponse {
             ..Button::action(DismissUrl, "Dismiss")
         },
         class: "",
-        content: ToastContent::new("Export complete."),
-    }))
+        content: ToastContent::new(message),
+    };
+    SseEvents((
+        PatchSignals::new((Export::COMPLETED, completed)),
+        Download::SLOT.patch(Some(toast)),
+    ))
 }
 
 async fn dismiss() -> impl IntoResponse {
