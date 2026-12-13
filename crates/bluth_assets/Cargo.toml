@@ -25,5 +25,8 @@ default = []
 axum = ["dep:axum", "bluth/axum"]
 build = ["dep:encre-css", "dep:minifier"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [lints]
 workspace = true

@@ -1,7 +1,7 @@
 use axum::{Router, response::IntoResponse};
-use bluth::datastar::{ActionOptions, ActionRequest, PatchElements, SignalFilter};
+use bluth::datastar::PatchElements;
 use bluth::{Endpoint, Html, Route, Signal, SignalKey, Signals, attr, el};
-use bluth_ui::{Autocomplete, Lookup, Suggestion, Suggestions};
+use bluth_ui::{Autocomplete, Suggestion, Suggestions};
 
 #[derive(Route)]
 #[route(POST "/ui/gallery/airports")]
@@ -25,31 +25,10 @@ pub(super) fn preview() -> impl Html {
         )
     };
 
-    // Only this request receives the airport query.
-    let request = ActionRequest::new(
-        AirportsUrl,
-        ActionOptions {
-            filter_signals: SignalFilter {
-                include: Some("^_airport$"),
-                exclude: Some("^$"),
-            },
-            ..ActionOptions::default()
-        },
-    );
-    let results = Suggestions {
-        key: Flight::AIRPORT,
-        query: String::new(),
-        items: (),
-    };
     let airport = Autocomplete {
         class: "grow basis-64",
         placeholder: Some("Try London or SFO"),
-        ..Autocomplete::from((
-            "Departure airport",
-            Flight::AIRPORT,
-            results,
-            Lookup(request),
-        ))
+        ..Autocomplete::remote("Departure airport", Flight::AIRPORT, AirportsUrl)
     };
     el::div(
         attr::class("flex flex-wrap items-start gap-4"),

@@ -201,7 +201,12 @@ patch (empty means valid). The server still checks the submitted values.
   The popover supplies the native button and coordinates its state with the panel.
 - Use `Dialog<Modal<C>, R>`, `Dialog<Sheet<C>, R>` or `Dialog<CommandPanel<C>, R>`
   for a named destination. Render the closed dialog once. Return `.patch(Some(panel))`
-  to open it and `.patch(None)` to close it. Include a visible close action in the panel.
+  to open it and `.patch(None)` to close it. Use the same `DialogHeader`,
+  `DialogBody` and `DialogFooter` in a modal or a sheet. Include a visible close action.
+- Mount feedback with `const TOAST: ToastSlot = ToastSlot::new("toast");` or
+  `const NOTICE: NoticeSlot = NoticeSlot::new("notice");`. Patch the same slot to
+  show or clear its content. Use `EmptyState::new(title, description)` for a
+  placeholder, or `EmptyState::from((title, description, actions))` for one with actions.
 - Compose tables with `DataTable::new((Th("ID"), Th("Status")), rows)`.
   Each row is an ordinary component, for example `Row((Td::new("42"), Td::new("Ready")))`.
 
@@ -214,11 +219,12 @@ Use plain text suggestions when the display text is also the value to insert.
 ```rust
 let options = ["Economy", "Business"].map(Suggestion);
 let cabin = Autocomplete::new("Cabin class", SignalKey::new("_cabin"), options);
+let airport = Autocomplete::remote("Departure airport", Flight::AIRPORT, AirportsUrl);
 ```
 
-For server matches, use `Autocomplete::from((label, key, results, Lookup(request)))`
-with an initial `Suggestions { key, query: String::new(), items: () }` and a typed
-`ActionRequest`. Limit the request to the query signal. Return
+The remote field sends just the query, even for an underscore-prefixed key.
+For context-dependent matches use `Lookup::Request` with an explicitly filtered
+`ActionRequest` instead of the default `Lookup::Query`. Return
 `PatchElements::new(Suggestions { key, query, items })` with the original query
 and your filtered suggestions. The input stays mounted. Clearing the input,
 pressing Escape or leaving the field dismisses pending results. The field

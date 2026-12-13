@@ -2,9 +2,9 @@ use axum::{Router, http::StatusCode, response::IntoResponse};
 use bluth::datastar::{On, PatchSignals, SseEvents, signals};
 use bluth::{Element, Endpoint, Html, Route, RouteParams, Signal, Signals, attr::class, el};
 use bluth_ui::{
-    Button, CardTitle, CommandGroup, CommandItem, CommandPanel, Dialog, Field, Popover,
-    PopoverAlign, Select, SelectOption, Sheet, SheetBody, SheetFooter, SheetHeader, SheetSide,
-    SheetSize, Switch,
+    Button, CardTitle, CommandGroup, CommandItem, CommandPanel, Dialog, DialogBody, DialogFooter,
+    DialogHeader, Field, Popover, PopoverAlign, Select, SelectOption, Sheet, SheetSide, SheetSize,
+    Switch,
 };
 
 use super::Line;
@@ -48,11 +48,11 @@ type Commands = CommandPanel<CommandGroup<(Command, CommandItem, Command)>>;
 #[derive(Element)]
 struct Details {
     #[el]
-    title: SheetHeader<CardTitle, Action<CloseUrl>>,
+    title: DialogHeader<CardTitle, Action<CloseUrl>>,
     #[el]
-    body: SheetBody<Preferences>,
+    body: DialogBody<Preferences>,
     #[el]
-    footer: SheetFooter<Action<CommandsUrl>>,
+    footer: DialogFooter<Action<CommandsUrl>>,
 }
 
 #[derive(Element)]
@@ -141,11 +141,11 @@ async fn open(Signal(options): Signal<Options>) -> Result<impl IntoResponse, Sta
         SheetSide::Right
     };
     let details = Details {
-        title: SheetHeader::new(
+        title: DialogHeader::new(
             CardTitle("Export details"),
             Button::action(CloseUrl, "Close"),
         ),
-        body: SheetBody::new(Preferences {
+        body: DialogBody::new(Preferences {
             alerts: Switch::new(Options::ALERTS, "Export alerts"),
             description: "Use the switch here or choose a command below. Both update the same preference as the Options popover.",
             events: vec![
@@ -167,7 +167,7 @@ async fn open(Signal(options): Signal<Options>) -> Result<impl IntoResponse, Sta
                 },
             ],
         }),
-        footer: SheetFooter::new(Button::action(CommandsUrl, "Alert commands")),
+        footer: DialogFooter::new(Button::action(CommandsUrl, "Alert commands")),
     };
     Ok(Details::DIALOG.patch(Some(Sheet {
         side,

@@ -6,8 +6,7 @@ use bluth::{Attrs, Element, Html, MethodRoute, RawExpr, SignalKey};
 use crate::ControlStyle;
 
 /// An editable combobox. Supply a unique string key and `Suggestion`s for
-/// local filtering. For server matches, supply `Suggestions` instead and
-/// attach `Lookup(action)` to the input via `from`.
+/// local filtering. For server matches use [`Autocomplete::remote`].
 /// Only nonempty searches reach the server. Accepting a match updates
 /// the bound signal without making another request.
 ///
@@ -63,9 +62,27 @@ pub struct Autocomplete<C: Html, A: Attrs = ()> {
     pub status: (),
 }
 
-/// Request matches after a pause in typing. The action should patch the
-/// matching `Suggestions` group, not the field.
-pub struct Lookup<R: MethodRoute>(pub ActionRequest<R>);
+impl<R: MethodRoute> Autocomplete<Suggestions<()>, Lookup<R>> {
+    /// Send only the bound query to this route after a pause in typing.
+    /// Respond with a patch of [`Suggestions`] using the same key and
+    /// unmodified input value. The input and its caret stay mounted.
+    pub fn remote(label: &'static str, query: SignalKey<String>, route: R) -> Self {
+        let results = Suggestions {
+            key: query,
+            query: String::new(),
+            items: (),
+        };
+        Self::from((label, query, results, Lookup::Query(route)))
+    }
+}
+
+/// A remote field sends only its query by default. For lookups that also
+/// depend on other fields, set `attrs: Lookup::Request(request)` with an
+/// explicit signal filter. The request then owns the entire payload.
+pub enum Lookup<R: MethodRoute> {
+    Query(R),
+    Request(ActionRequest<R>),
+}
 
 impl<R: MethodRoute> Attrs for Lookup<R> {
     fn write_attrs(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -81,11 +98,17 @@ impl<R: MethodRoute> IntoAction for &Lookup<R> {
     fn write_action(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Check both sides of the debounce: the user can clear the input,
         // dismiss the popup or keep typing while a response is in flight.
-        write!(
-            f,
-            "if (el.pending === evt && el.value === evt.detail) {{ {}.finally(() => el.parentElement?.results(evt)) }}",
-            self.0
-        )
+        f.write_str("if (el.pending === evt && el.value === evt.detail) { ")?;
+        match self {
+            Lookup::Query(route) => write!(
+                f,
+                "{}('{}', {{payload: {{[el.id]: evt.detail}}}})",
+                R::METHOD.datastar_fn(),
+                route
+            )?,
+            Lookup::Request(request) => request.write_action(f)?,
+        }
+        f.write_str(".finally(() => el.parentElement?.results(evt)) }")
     }
 }
 

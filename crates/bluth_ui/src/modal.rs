@@ -107,12 +107,16 @@ impl<C: Html, R: IntoAction> Dialog<C, R> {
 )]
 pub struct Modal<C: Html>(pub C);
 
+/// Shared heading and actions for a modal or a sheet.
 #[derive(Element)]
 #[el(
     div,
     class = "flex flex-wrap items-center justify-between gap-2 py-4 bui-inset shrink-0 bui-border-b"
 )]
-pub struct ModalHeader<L: Html, R: Html = ()> {
+pub struct DialogHeader<L: Html, R: Html = ()> {
+    #[attr(class)]
+    #[default("")]
+    pub class: &'static str,
     #[el]
     pub title: L,
     #[el]
@@ -121,7 +125,7 @@ pub struct ModalHeader<L: Html, R: Html = ()> {
 
 #[derive(Element)]
 #[el(div, class = "py-4 bui-inset overflow-y-auto flex-auto")]
-pub struct ModalBody<C: Html> {
+pub struct DialogBody<C: Html> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
@@ -134,7 +138,7 @@ pub struct ModalBody<C: Html> {
     div,
     class = "flex flex-wrap items-center justify-end gap-2 py-3 bui-inset shrink-0 bui-border-t bg-bui-surface-muted"
 )]
-pub struct ModalFooter<C: Html> {
+pub struct DialogFooter<C: Html> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,

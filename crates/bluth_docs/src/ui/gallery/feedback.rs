@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use axum::{Router, response::IntoResponse};
-use bluth::datastar::{On, PatchSignals, SseEvents, Target};
+use bluth::datastar::{On, PatchSignals, SseEvents};
 use bluth::{Element, Endpoint, Html, Route, Signal, Signals};
 use bluth_ui::{
     Alert, AlertVariant, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Collapsible,
@@ -40,11 +40,7 @@ struct Download {
 }
 
 impl Download {
-    const SLOT: ToastSlot<String, Dismiss> = ToastSlot {
-        target: Target::new("export-toast"),
-        class: "w-max",
-        toast: None,
-    };
+    const SLOT: ToastSlot<String, Dismiss> = ToastSlot::new("export-toast");
 }
 
 pub(super) fn preview() -> impl Html {
@@ -110,7 +106,7 @@ pub(super) fn preview() -> impl Html {
         Collapsible::new("Loading state", LoadingState::new("Loading exports…")),
         Collapsible::new(
             "Empty state",
-            EmptyState::new("No exports", "Create a report to get started.", ()),
+            EmptyState::new("No exports", "Create a report to get started."),
         ),
     )
 }

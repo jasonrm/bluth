@@ -34,6 +34,7 @@ pub struct ToastContent<C: Html = String> {
 #[derive(Element)]
 #[el(
     div,
+    no_new,
     target,
     role = "status",
     aria-live = "polite",
@@ -43,16 +44,22 @@ pub struct ToastContent<C: Html = String> {
 )]
 pub struct ToastSlot<C: Html = String, A: Html = ()> {
     #[data]
-    pub target: Target<ToastSlot<C, A>>,
+    pub target: Target<Self>,
     #[attr(class)]
-    #[default("")]
     pub class: &'static str,
     #[el]
-    #[default(None)]
     pub toast: Option<Toast<C, A>>,
 }
 
 impl<C: Html, A: Html> ToastSlot<C, A> {
+    pub const fn new(id: &'static str) -> Self {
+        Self {
+            target: Target::new(id),
+            class: "w-max",
+            toast: None,
+        }
+    }
+
     pub fn patch(self, toast: Option<Toast<C, A>>) -> PatchElements<Self> {
         PatchElements::new(Self { toast, ..self })
     }

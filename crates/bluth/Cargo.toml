@@ -30,5 +30,8 @@ anyhow = "1"
 default = []
 axum = ["dep:axum", "dep:bytes", "dep:futures-core", "dep:tokio"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [lints]
 workspace = true

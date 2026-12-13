@@ -37,19 +37,25 @@ pub struct Alert<C: Html = String> {
 }
 
 #[derive(Element)]
-#[el(div, target, class = "empty:hidden")]
+#[el(div, no_new, target, class = "empty:hidden")]
 pub struct NoticeSlot<C: Html = String> {
     #[data]
-    pub target: Target<NoticeSlot<C>>,
+    pub target: Target<Self>,
     #[attr(class)]
-    #[default("")]
     pub class: &'static str,
     #[el]
-    #[default(None)]
     pub alert: Option<Alert<C>>,
 }
 
 impl<C: Html> NoticeSlot<C> {
+    pub const fn new(id: &'static str) -> Self {
+        Self {
+            target: Target::new(id),
+            class: "",
+            alert: None,
+        }
+    }
+
     pub fn patch(self, alert: Option<Alert<C>>) -> PatchElements<Self> {
         PatchElements::new(Self { alert, ..self })
     }

@@ -124,7 +124,11 @@ pub struct EmptyState<T: Html, D: Html, A: Html = ()> {
     pub title: T,
     #[el(p, class = "m-0 text-bui-xs text-bui-subtle max-w-[28rem]")]
     pub description: D,
-    #[el(div, class = "mt-2 flex flex-wrap items-center justify-center gap-2")]
+    #[el(
+        div,
+        class = "mt-2 flex flex-wrap items-center justify-center gap-2 empty:hidden"
+    )]
+    #[default(())]
     pub actions: A,
 }
 

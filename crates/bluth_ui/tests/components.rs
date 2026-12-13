@@ -25,6 +25,55 @@ struct FormSignals {
 }
 
 #[test]
+fn remote_autocomplete_pairs_the_binding_and_destination_without_a_filter_pattern() {
+    let input = Autocomplete::remote("Task", FormSignals::QUERY, ItemsUrl { page: None });
+    let html = input.to_string();
+    assert!(html.contains(r#"data-bind="query""#));
+    assert!(html.contains(r#"id="query-results""#));
+    assert!(html.contains("@get('/items', {payload: {[el.id]: evt.detail}})"));
+    assert!(!html.contains("filterSignals"));
+}
+
+#[test]
+fn context_dependent_lookups_keep_the_explicit_request_filter() {
+    use bluth::datastar::{ActionOptions, ActionRequest, SignalFilter};
+
+    let request = ActionRequest::new(
+        ItemsUrl { page: Some(2) },
+        ActionOptions {
+            filter_signals: SignalFilter {
+                include: Some("^(query|batch)$"),
+                ..SignalFilter::default()
+            },
+            ..ActionOptions::default()
+        },
+    );
+    let results = Suggestions {
+        key: FormSignals::QUERY,
+        query: String::new(),
+        items: (),
+    };
+    let input = Autocomplete::from((
+        "Task",
+        FormSignals::QUERY,
+        results,
+        Lookup::Request(request),
+    ));
+    let html = input.to_string();
+    assert!(html.contains("/items?page=2"));
+    assert!(html.contains("include: /^(query|batch)$/"));
+    assert!(!html.contains("payload:"));
+}
+
+#[test]
+fn empty_states_accept_actions_without_a_dummy_argument() {
+    let empty = EmptyState::new("No tasks", "You are caught up.");
+    assert!(!empty.to_string().contains("<button"));
+    let create = EmptyState::from(("No tasks", "Start here.", Button::new("Add task")));
+    assert!(create.to_string().contains(">Add task</button>"));
+}
+
+#[test]
 fn server_suggestions_escape_both_the_query_and_the_matching_labels() {
     let group = Suggestions {
         key: FormSignals::QUERY,
@@ -206,7 +255,7 @@ fn form_controls_sliders_and_fields_render_with_datastar_bindings() {
 
 #[test]
 fn surfaces_tables_pagers_notices_and_modal_host_render_cleanly() {
-    let notice = NoticeSlot::new(Target::new("global-notice"));
+    let notice = NoticeSlot::new("global-notice");
 
     let card = Card::new((
         CardHeader::new(
@@ -256,11 +305,11 @@ fn surfaces_tables_pagers_notices_and_modal_host_render_cleanly() {
 
 #[test]
 fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
-    let toast = ToastSlot::new(Target::new("app-toast"));
+    let toast = ToastSlot::new("app-toast");
     let sheet = Sheet::new((
-        SheetHeader::new(CardTitle("Task #42"), Button::new("Close")),
-        SheetBody::new("Details"),
-        SheetFooter::new("Actions"),
+        DialogHeader::new(CardTitle("Task #42"), Button::new("Close")),
+        DialogBody::new("Details"),
+        DialogFooter::new("Actions"),
     ))
     .to_string();
     assert!(
@@ -326,9 +375,9 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
     assert!(html.contains(r#"id="app-toast""#));
     assert!(html.contains(r#"bg-bui-success-bg border-bui-success text-bui-success-fg"#));
     assert!(html.contains("Policy updated."));
-    assert!(ToastSlot::<&str>::new(Target::new("app-toast")).patch(None)
+    assert!(ToastSlot::<&str>::new("app-toast").patch(None)
         .to_string()
-        .contains(r#"<div id="app-toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 left-1/2 [transform:translateX(-50%)] [z-index:70] [max-width:min(32rem,calc(100vw_-_2rem))] pointer-events-none"></div>"#));
+        .contains(r#"<div id="app-toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 left-1/2 [transform:translateX(-50%)] [z-index:70] [max-width:min(32rem,calc(100vw_-_2rem))] pointer-events-none w-max"></div>"#));
 }
 
 #[test]

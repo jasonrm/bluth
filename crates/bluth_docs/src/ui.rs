@@ -9,8 +9,8 @@ use axum::{Router, response::IntoResponse};
 use bluth::datastar::PatchSignals;
 use bluth::{Element, Endpoint, Route, Signal, Signals, View};
 use bluth_ui::{
-    Button, Card, CardContent, CardHeader, CardTitle, Dialog, InputKind, Modal, ModalBody,
-    ModalFooter, Pending, Popover, PopoverAlign, SliderInput, Switch, ValidatedField,
+    Button, Card, CardContent, CardHeader, CardTitle, Dialog, DialogBody, DialogFooter, InputKind,
+    Modal, Pending, Popover, PopoverAlign, SliderInput, Switch, ValidatedField,
 };
 
 use crate::layout::AppLayout;
@@ -65,9 +65,9 @@ struct Summary {
 #[derive(Element)]
 struct Review {
     #[el]
-    body: ModalBody<Summary>,
+    body: DialogBody<Summary>,
     #[el]
-    actions: ModalFooter<Button<&'static str, bluth::datastar::On<CloseUrl>>>,
+    actions: DialogFooter<Button<&'static str, bluth::datastar::On<CloseUrl>>>,
 }
 
 impl Review {
@@ -145,7 +145,7 @@ async fn review(Signal(settings): Signal<Preferences>) -> axum::response::Respon
     if error.is_empty() {
         Review::DIALOG
             .patch(Some(Modal(Review {
-                body: ModalBody::new(Summary {
+                body: DialogBody::new(Summary {
                     title: CardTitle("Review settings"),
                     address: settings.email,
                     delivery: if settings.notifications {
@@ -154,7 +154,7 @@ async fn review(Signal(settings): Signal<Preferences>) -> axum::response::Respon
                         "Email notifications are off".to_owned()
                     },
                 }),
-                actions: ModalFooter::new(Button::action(CloseUrl, "Close")),
+                actions: DialogFooter::new(Button::action(CloseUrl, "Close")),
             })))
             .into_response()
     } else {

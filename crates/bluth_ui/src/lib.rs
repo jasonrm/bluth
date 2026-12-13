@@ -1,33 +1,4 @@
-//! Typed controls for server-rendered Bluth applications.
-//!
-//! Supply typed keys from the surrounding component's signals. The application
-//! owns state and validation policy; controls own DOM relationships and actions.
-//!
-//! ```
-//! use bluth::{Route, Signals};
-//! use bluth_ui::{Card, CardContent, InputKind, Popover, Switch, ValidatedField};
-//!
-//! #[derive(Default, Signals)]
-//! struct Preferences {
-//!     email: String,
-//!     error: String,
-//!     options: bool,
-//!     enabled: bool,
-//! }
-//!
-//! #[derive(Route)]
-//! #[route(POST "/validate")]
-//! struct ValidateUrl;
-//!
-//! let email = ValidatedField {
-//!     kind: InputKind::Email,
-//!     ..ValidatedField::new("Email", Preferences::EMAIL, Preferences::ERROR, ValidateUrl)
-//! };
-//! let options = Popover::new(Preferences::OPTIONS, "Options",
-//!     Switch::new(Preferences::ENABLED, "Notifications"));
-//! let card = Card::new(CardContent::new((email, options)));
-//! assert!(card.to_string().contains("data-bind=\"email\""));
-//! ```
+#![doc = include_str!("../README.md")]
 
 use bluth::datastar::IntoAction;
 
@@ -76,7 +47,7 @@ pub use form::{
     CheckboxField, ControlSize, ControlStyle, Field, FieldHint, Form, InputKind, NumberInput,
     SearchField, Select, SelectOption, SliderInput, SubPanel, TextInput, Textarea, ValidatedField,
 };
-pub use modal::{Confirmation, Dialog, Modal, ModalBody, ModalFooter, ModalHeader};
+pub use modal::{Confirmation, Dialog, DialogBody, DialogFooter, DialogHeader, Modal};
 pub use nav::{
     CursorPager, EmptyState, LoadingState, PageHeader, PageHeading, PagerLinks, Separator,
     SidebarGroup, SidebarLink, StatCard, TabBar, TabLink,
@@ -84,7 +55,7 @@ pub use nav::{
 pub use popover::{
     DropdownMenu, MenuItem, MenuItemVariant, MenuLabel, MenuSeparator, Popover, PopoverAlign,
 };
-pub use sheet::{Sheet, SheetBody, SheetFooter, SheetHeader, SheetSide, SheetSize};
+pub use sheet::{Sheet, SheetSide, SheetSize};
 pub use table::{DataTable, Row, TableInner, Td, Th};
 pub use toast::{Toast, ToastContent, ToastSlot};
 pub use toolbar::{Toolbar, Tooltip};
