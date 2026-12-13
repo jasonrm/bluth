@@ -4,16 +4,22 @@ test("gallery navigation and highlighted Rust sources work on a phone", async ({
   await page.setViewportSize({ width: 320, height: 660 });
   await page.goto("/ui/gallery");
   const links = page.getByRole("navigation", { name: "Gallery sections" }).getByRole("link");
-  await expect(links).toHaveCount(9);
+  await expect(links).toHaveCount(10);
+  const pane = page.getByRole("complementary", { name: "Rust source" });
+  await expect(pane).toBeHidden();
+  const toggle = page.getByRole("switch", { name: "Rust" });
+  await toggle.click();
   for (const link of await links.all()) {
     const anchor = (await link.getAttribute("href"))!;
     await link.click();
     const section = page.locator(anchor);
     await expect(section.getByRole("heading", { name: await link.innerText() })).toBeVisible();
-    await section.getByText("View Rust source").click();
-    await expect(section.locator("pre")).toContainText("fn preview()");
+    await expect(link).toHaveAttribute("aria-current", "location");
+    await expect(pane.locator("h2:visible")).toHaveText(anchor.slice(1) + ".rs");
+    await expect(pane.locator("pre:visible")).toContainText("fn preview()");
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
   }
+  await toggle.click();
   await page.getByRole("link", { name: "Live jobs and pagination" }).click();
   await expect(page).toHaveURL(/\/ui\/jobs$/);
 });

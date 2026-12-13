@@ -305,6 +305,24 @@ pub struct CheckboxField<L: Html> {
     pub label: L,
 }
 
+/// A native checkbox with an entire card as its label. Supply phrasing content.
+#[derive(Element)]
+#[el(label, class = "bui-check-card")]
+pub struct CheckboxCard<C: Html> {
+    #[data]
+    pub value: SignalKey<bool>,
+    #[attr(class)]
+    #[default("")]
+    pub class: &'static str,
+    #[data]
+    #[default(false)]
+    pub disabled: bool,
+    #[el(input, type = "checkbox", bind(*value), disabled = *disabled)]
+    pub check: (),
+    #[el(span)]
+    pub content: C,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Element)]
 #[el(span, class = "m-0 text-bui-xs text-bui-subtle")]
 pub struct FieldHint<C: Html = &'static str>(pub C);

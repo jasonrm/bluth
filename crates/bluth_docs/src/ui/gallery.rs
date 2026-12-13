@@ -1,4 +1,4 @@
-//! Each source disclosure embeds the Rust module that renders its preview.
+//! Each source pane embeds the Rust module that renders its preview.
 mod actions;
 mod applications;
 mod collections;
@@ -7,12 +7,13 @@ mod forms;
 mod foundations;
 mod navigation;
 mod overlays;
+mod playground;
 mod surfaces;
 
 use axum::{Router, response::IntoResponse};
 use bluth::datastar::{Event, On, class_when, effect, init};
 use bluth::{Element, Endpoint, Html, RawExpr, Route, Signals, View};
-use bluth_ui::{Collapsible, PageHeader, PageHeading, SidebarLink, Switch, TextLink};
+use bluth_ui::{PageHeader, PageHeading, SidebarLink, Switch, TextLink};
 
 use crate::highlight::RustCode;
 use crate::layout::{AppLayout, RustCodeBlock};
@@ -23,54 +24,130 @@ use crate::pages::HomeUrl;
 pub struct GalleryUrl;
 
 #[derive(Default, Signals)]
-struct Theme {
+struct GallerySignals {
     light: bool,
     roomy: bool,
+    source: bool,
+    chapter: String,
+    progress: u32,
 }
 
 #[derive(Element)]
 #[el(
     section,
     id = "gallery",
-    class = "ui-example max-w-5xl mx-auto",
+    class = "ui-example",
     effect(RawExpr("document.documentElement.dataset.theme = $light ? 'light' : 'dark'")),
-    class_when("gallery-roomy", Theme::ROOMY)
+    class_when("gallery-roomy", GallerySignals::ROOMY),
+    class_when("gallery-source-open", GallerySignals::SOURCE)
 )]
 struct Gallery<C: Html> {
     #[attr(signals)]
-    #[default(Theme::default())]
-    theme: Theme,
+    #[default(GallerySignals::default())]
+    signals: GallerySignals,
     #[el]
     header: PageHeader<(TextLink<HomeUrl>, Switch, Switch), PageHeading>,
-    #[el(div, class = "grid gap-8 md:grid-cols-[11rem_minmax(0,1fr)] pt-6")]
+    #[el(div, class = "gallery-grid", init(RawExpr(Self::TRACK)),
+        On {window: true, passive: true, ..On::new(Event::Custom("scroll"), RawExpr("el.track()"))},
+        On {window: true, ..On::new(Event::Custom("resize"), RawExpr("el.track()"))})]
     body: C,
 }
 
-#[derive(Element)]
-#[el(nav, aria-label = "Gallery sections",
-    init(RawExpr(Index::LOCATION)),
-    On { window: true, ..On::new(Event::Custom("hashchange"), RawExpr(Index::LOCATION)) }, class = "flex flex-wrap md:flex-col gap-1 self-start md:sticky md:top-6")]
-struct Index(Vec<SidebarLink<&'static str>>);
+impl<C: Html> Gallery<C> {
+    // A disclosure or density change can move a heading without scrolling.
+    // Coalesce layout changes and viewport events into one measurement.
+    const TRACK: &'static str = r#"
+const sections = [...el.querySelectorAll('.gallery-example')]
+const pane = el.querySelector('.gallery-code')
+let pending = false
+el.track = () => {
+  if (pending) return
+  pending = true
+  requestAnimationFrame(() => {
+    pending = false
+    if (!el.isConnected) return
+    const line = Math.min(116, Math.max(88, innerHeight * .18))
+    const current = sections.findLast(section => section.getBoundingClientRect().top <= line) ?? sections[0]
+    const rect = current.getBoundingClientRect()
+    const start = parseFloat(getComputedStyle(current).scrollMarginTop)
+    const range = Math.max(1, rect.height + start - line)
+    const top = pane.getBoundingClientRect().top
+    if (pane.offsetHeight) pane.style.setProperty('--source-top', top + 'px')
+    $chapter = current.id
+    $progress = Math.round(1000 * Math.min(1, Math.max(0, (start - rect.top - 1) / range)))
+  })
+}
+const observer = new ResizeObserver(el.track)
+for (const section of sections) observer.observe(section)
+observer.observe(el.parentElement)
+el.track()"#;
+}
 
-impl Index {
-    const LOCATION: &'static str = r#"
+#[derive(Element)]
+#[el(div, class = "gallery-rail")]
+struct Rail {
+    #[el(nav, aria-label = "Gallery sections", effect(RawExpr(Self::CURRENT)))]
+    links: Vec<SidebarLink<String>>,
+    #[el(div, class = "gallery-toggle")]
+    toggle: Switch,
+}
+
+impl Rail {
+    const CURRENT: &'static str = r#"
 for (const link of el.querySelectorAll('a')) {
-  if (link.hash === location.hash) link.setAttribute('aria-current', 'location')
-  else link.removeAttribute('aria-current')
+  if (link.hash.slice(1) !== $chapter) {
+    link.removeAttribute('aria-current')
+  } else {
+    link.setAttribute('aria-current', 'location')
+    if (el.scrollWidth > el.clientWidth) el.scrollLeft = link.offsetLeft - (el.clientWidth - link.offsetWidth) / 2
+    if (el.scrollHeight > el.clientHeight) el.scrollTop = link.offsetTop - (el.clientHeight - link.offsetHeight) / 2
+  }
 }"#;
 }
 
 #[derive(Element)]
-#[el(div, class = "min-w-0 flex flex-col gap-12")]
-struct Sections<C: Html>(C);
+#[el(aside, class = "gallery-code", aria-label = "Rust source", effect(RawExpr(Self::FOLLOW)))]
+struct Sources(Vec<Listing>);
+
+impl Sources {
+    // Manual reading wins until the next section. Never drive page scroll from code.
+    const FOLLOW: &'static str = r#"
+const chapter = $chapter
+const progress = $progress
+const opened = $source
+const changed = el.dataset.current !== chapter
+if (changed) {
+  el.dataset.current = chapter
+  for (const file of el.children) file.hidden = file.id !== 'rust-' + chapter
+  el.manual = false
+}
+const pre = el.querySelector('div:not([hidden]) > pre')
+if (pre && (opened || el.clientHeight)) {
+  if (changed) pre.scrollLeft = 0
+  if (!changed && Math.abs(pre.scrollTop - el.lastTop) > 1) el.manual = true
+  if (!el.manual) pre.scrollTop = (pre.scrollHeight - pre.clientHeight) * progress / 1000
+  el.lastTop = pre.scrollTop
+}"#;
+}
 
 #[derive(Element)]
-#[el(
-    section,
-    tabindex = "-1",
-    class = "min-w-0 flex flex-col gap-3 scroll-mt-6"
-)]
-struct Example<C: Html> {
+#[el(div, class = "gallery-file", hidden = true)]
+struct Listing {
+    #[attr(id)]
+    id: String,
+    #[el(h2)]
+    filename: String,
+    #[el]
+    code: RustCodeBlock,
+}
+
+#[derive(Element)]
+#[el(div, class = "gallery-examples")]
+struct Sections<'a>(&'a [Example<'a>]);
+
+#[derive(Element)]
+#[el(section, tabindex = "-1", class = "gallery-example bui-focus")]
+struct Example<'a> {
     #[attr(id)]
     id: &'static str,
     #[el(h2, class = "m-0 text-lg font-semibold tracking-tight")]
@@ -78,122 +155,122 @@ struct Example<C: Html> {
     #[el(p, class = "m-0 text-bui-sm text-bui-muted")]
     description: &'static str,
     #[el(div, class = "min-w-0 flex flex-col gap-4")]
-    preview: C,
-    #[el]
-    source: Collapsible<&'static str, RustCodeBlock>,
+    preview: &'a dyn Html,
+    #[data]
+    _source: &'static str,
 }
 
 #[derive(Element)]
 #[el(div, class = "flex flex-wrap items-center gap-3")]
 struct Line<C: Html>(C);
 
-fn source(code: &'static str) -> Collapsible<&'static str, RustCodeBlock> {
-    Collapsible::new(
-        "View Rust source",
-        RustCodeBlock {
-            class: "m-0 rounded-lg bg-gray-950 p-4 text-xs leading-relaxed overflow-x-auto",
-            source: RustCode(code),
-        },
-    )
-}
-
 async fn page(view: View<AppLayout>) -> impl IntoResponse {
     let header = PageHeader::new(
         PageHeading {
-            description: Some("Try the components and inspect the Rust behind each preview."),
+            description: Some("Explore live components alongside their Rust source."),
             ..PageHeading::new("Bluth UI gallery")
         },
         (
             TextLink::new(HomeUrl, "Docs"),
-            Switch::new(Theme::LIGHT, "Light mode"),
-            Switch::new(Theme::ROOMY, "Roomy controls"),
+            Switch::new(GallerySignals::LIGHT, "Light mode"),
+            Switch::new(GallerySignals::ROOMY, "Roomy controls"),
         ),
     );
-    let index = Index(
-        [
-            ("#foundations", "Foundations"),
-            ("#actions", "Actions"),
-            ("#forms", "Forms"),
-            ("#surfaces", "Surfaces"),
-            ("#navigation", "Navigation"),
-            ("#overlays", "Overlays"),
-            ("#feedback", "Feedback"),
-            ("#collections", "Collections"),
-            ("#applications", "Applications"),
-        ]
-        .into_iter()
-        .map(|(href, label)| SidebarLink::new(href, label))
-        .collect(),
-    );
-    let sections = Sections((
+    let examples = [
         Example {
             id: "foundations",
             title: "Foundations",
             description: "Switch themes to compare surfaces and accents. Try roomy controls to change button and field heights together.",
-            preview: foundations::preview(),
-            source: source(include_str!("gallery/foundations.rs")),
+            preview: &foundations::preview(),
+            _source: include_str!("gallery/foundations.rs"),
+        },
+        Example {
+            id: "playground",
+            title: "Playground",
+            description: "Format a note, choose what to include, then approve it. Hover or focus the tools for hints.",
+            preview: &playground::preview(),
+            _source: include_str!("gallery/playground.rs"),
         },
         Example {
             id: "actions",
             title: "Actions",
             description: "Change the draft status or archive it. Variants style the button; the action changes the signal.",
-            preview: actions::preview(),
-            source: source(include_str!("gallery/actions.rs")),
+            preview: &actions::preview(),
+            _source: include_str!("gallery/actions.rs"),
         },
         Example {
             id: "forms",
             title: "Forms",
             description: "Change a field and watch the summary update. The slider and number input share one value.",
-            preview: forms::preview(),
-            source: source(include_str!("gallery/forms.rs")),
+            preview: &forms::preview(),
+            _source: include_str!("gallery/forms.rs"),
         },
         Example {
             id: "surfaces",
             title: "Surfaces",
             description: "Compose a card from a header, content and a native disclosure.",
-            preview: surfaces::preview(),
-            source: source(include_str!("gallery/surfaces.rs")),
+            preview: &surfaces::preview(),
+            _source: include_str!("gallery/surfaces.rs"),
         },
         Example {
             id: "navigation",
             title: "Navigation",
             description: "Tab links are ordinary anchors. Jump to a section without resetting the examples.",
-            preview: navigation::preview(),
-            source: source(include_str!("gallery/navigation.rs")),
+            preview: &navigation::preview(),
+            _source: include_str!("gallery/navigation.rs"),
         },
         Example {
             id: "overlays",
             title: "Overlays",
             description: "Choose a side and width, then open the sheet. Try Alert commands and press Escape to return one layer at a time.",
-            preview: overlays::preview(),
-            source: source(include_str!("gallery/overlays.rs")),
+            preview: &overlays::preview(),
+            _source: include_str!("gallery/overlays.rs"),
         },
         Example {
             id: "feedback",
             title: "Feedback",
             description: "Simulate an export to see a pending button and a dismissible toast. Expand the loading and empty states below.",
-            preview: feedback::preview(),
-            source: source(include_str!("gallery/feedback.rs")),
+            preview: &feedback::preview(),
+            _source: include_str!("gallery/feedback.rs"),
         },
         Example {
             id: "collections",
             title: "Collections",
             description: "Select a row, then use the mixed-state heading to select the whole table.",
-            preview: collections::preview(),
-            source: source(include_str!("gallery/collections.rs")),
+            preview: &collections::preview(),
+            _source: include_str!("gallery/collections.rs"),
         },
         Example {
             id: "applications",
             title: "Applications",
             description: "Open a working example to explore complete request and response flows.",
-            preview: applications::preview(),
-            source: source(include_str!("gallery/applications.rs")),
+            preview: &applications::preview(),
+            _source: include_str!("gallery/applications.rs"),
         },
-    ));
-    view.page(
-        "Component gallery · Bluth UI",
-        Gallery::new(header, (index, sections)),
-    )
+    ];
+    let rail = Rail {
+        links: examples
+            .iter()
+            .map(|e| SidebarLink::new(format!("#{}", e.id), e.title))
+            .collect(),
+        toggle: Switch::new(GallerySignals::SOURCE, "Rust"),
+    };
+    let sources = Sources(
+        examples
+            .iter()
+            .map(|e| Listing {
+                id: format!("rust-{}", e.id),
+                filename: format!("{}.rs", e.id),
+                code: RustCodeBlock {
+                    class: "m-0 text-xs leading-relaxed text-gray-200",
+                    source: RustCode(e._source),
+                },
+            })
+            .collect(),
+    );
+    let gallery = Gallery::new(header, (rail, Sections(&examples), sources));
+    view.page("Component gallery · Bluth UI", gallery)
+        .into_response()
 }
 
 pub(super) fn router() -> Router {

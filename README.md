@@ -258,8 +258,16 @@ let actions = BulkActions::new(Jobs::SELECTED, Button::action(ArchiveUrl, "Archi
 
 Run `BLUTH_DOCS_ADDR=127.0.0.1:9123 cargo run -p bluth_docs` and open the [Bluth UI gallery](http://127.0.0.1:9123/ui/gallery).
 Compare dark and light themes, change control sizing, and try the examples without
-leaving the page. Each **View Rust source** disclosure embeds the actual
-[preview module](crates/bluth_docs/src/ui/gallery) compiled into the docs app.
+leaving the page. Scrolling the examples highlights the current section and
+moves through the corresponding [Rust module](crates/bluth_docs/src/ui/gallery)
+by relative progress. Scroll the code yourself to take over until the next
+section. On a phone, use **Rust** in the sticky section rail to open a split view.
+
+In the [Playground](http://127.0.0.1:9123/ui/gallery#playground), hover a
+formatting button for half a second, then move across the toolbar. Hints appear
+immediately until the pointer leaves. Use Tab to enter the toolbar, arrow keys
+to move, and Space to toggle. The checkbox cards and approval button update the
+report locally.
 Expand the comparisons under Actions, Forms and Feedback to exercise button sizes,
 input validation and alert variants. In [Overlays](http://127.0.0.1:9123/ui/gallery#overlays),
 choose a sheet width and placement, then open **Alert commands**. Arrow keys skip
@@ -275,6 +283,23 @@ The Playwright suite in `e2e/variants.spec.ts` attaches screenshots of these
 expanded sections at 320px and 1280px in both themes. Run it with the HTML
 reporter to review the images. Contrast, accessible names and keyboard behavior
 are checked directly rather than inferred from screenshots.
+
+### Interaction details
+
+- `Toolbar::new(label, groups)` uses native buttons and one tab stop. Direct
+  children are groups; CSS gap rules draw dividers where supported, and ordinary
+  flex wrapping works without them. Wrap a named control in
+  `Tooltip::new(control, "Hint")` for a short pointer or keyboard hint.
+- `CheckboxCard::new(key, content)` uses a native checkbox and a full-card label.
+  Use non-interactive phrasing content. The corner cut scales with
+  `--bui-check-size` and `--bui-check-gap`; browsers without rounded polygons
+  retain the rectangular card.
+- Use the `bui-pill` class on a button with a direct SVG and a span for its
+  label. The icon sits concentrically at either end, with optical padding at the
+  text edge.
+- `Skeleton` shapes share a viewport-sized shimmer. Override `--bui-skeleton`
+  and `--bui-skeleton-highlight` for custom colors. Reduced motion keeps the
+  placeholders still.
 
 ## Styling bluth_ui
 

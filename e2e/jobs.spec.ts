@@ -9,11 +9,13 @@ test("deferred rows receive live progress without replacing focused controls", a
   });
   await page.goto("/ui/jobs");
   await expect(page.locator("#job-results").getByRole("status")).toHaveText("Loading jobs…");
+  await expect(page.locator("#job-results .bui-skeleton")).toHaveCount(3);
   release();
   const row = page.getByRole("row").filter({ hasText: "Accounts" });
   const progress = row.getByRole("cell").nth(3);
   const checkbox = row.getByRole("checkbox");
   await checkbox.check();
+  await expect(page.locator("#job-results .bui-skeleton")).toHaveCount(0);
   const initial = await progress.innerText();
   await expect(progress).not.toHaveText(initial);
   await expect(checkbox).toBeFocused();

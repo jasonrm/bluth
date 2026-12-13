@@ -39,7 +39,7 @@ pub enum SkeletonShape {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Element)]
-#[el(div, aria-hidden = "true", class = "bg-bui-secondary bui-pulse")]
+#[el(div, aria-hidden = "true", class = "bui-skeleton")]
 pub struct Skeleton {
     #[attr(class)]
     #[default]

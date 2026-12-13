@@ -53,6 +53,7 @@ pub mod popover;
 pub mod sheet;
 pub mod table;
 pub mod toast;
+pub mod toolbar;
 
 /// Preflight-free component utilities and theme tokens, generated at build time.
 pub const STYLESHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/assets/styles.css"));
@@ -70,8 +71,9 @@ pub use command::{
 };
 pub use disclosure::{Collapsible, Skeleton, SkeletonShape};
 pub use form::{
-    CheckboxField, ControlSize, ControlStyle, Field, FieldHint, Form, InputKind, NumberInput,
-    SearchField, Select, SelectOption, SliderInput, SubPanel, TextInput, Textarea, ValidatedField,
+    CheckboxCard, CheckboxField, ControlSize, ControlStyle, Field, FieldHint, Form, InputKind,
+    NumberInput, SearchField, Select, SelectOption, SliderInput, SubPanel, TextInput, Textarea,
+    ValidatedField,
 };
 pub use modal::{Confirmation, Dialog, Modal, ModalBody, ModalFooter, ModalHeader};
 pub use nav::{
@@ -84,3 +86,4 @@ pub use popover::{
 pub use sheet::{Sheet, SheetBody, SheetFooter, SheetHeader, SheetSide, SheetSize};
 pub use table::{DataTable, Row, TableInner, Td, Th};
 pub use toast::{Toast, ToastContent, ToastSlot};
+pub use toolbar::{Toolbar, Tooltip};

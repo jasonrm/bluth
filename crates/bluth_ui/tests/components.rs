@@ -25,6 +25,25 @@ struct FormSignals {
 }
 
 #[test]
+fn toolbar_hints_and_checkbox_cards_preserve_native_controls() {
+    let tool = Tooltip::new(Button::new("Export"), "Export <file>");
+    let toolbar = Toolbar::new("File actions", tool).to_string();
+    assert!(toolbar.contains(r#"role="toolbar""#));
+    assert!(toolbar.contains(r#"aria-label="File actions""#));
+    assert!(toolbar.contains(r#"role="tooltip">Export &lt;file&gt;"#));
+
+    let card = CheckboxCard {
+        disabled: true,
+        ..CheckboxCard::new(FormSignals::ENABLED, "Include charts")
+    }
+    .to_string();
+    assert!(card.starts_with("<label"));
+    assert!(card.contains(r#"<input type="checkbox""#));
+    assert!(card.contains(r#"data-bind="enabled""#));
+    assert!(card.contains(" disabled"));
+}
+
+#[test]
 fn generated_stylesheet_covers_theme_states_and_motion_without_preflight() {
     for rule in [
         "--bui-bg:",
@@ -34,6 +53,11 @@ fn generated_stylesheet_covers_theme_states_and_motion_without_preflight() {
         ".bui-focus:focus-visible",
         ".gap-2{gap:0.5rem",
         ".bui-dialog::backdrop",
+        ".bui-check-card",
+        ".bui-toolbar",
+        ".bui-hint",
+        ".bui-control.bui-pill",
+        "@keyframes bui-shimmer",
         ".bui-switch[aria-checked=\"true\"]::before",
         "@media (prefers-reduced-motion:reduce)",
     ] {
@@ -250,7 +274,7 @@ fn sheets_popovers_command_collapsible_skeleton_and_toasts_render_cleanly() {
     let disclosure = Collapsible::new("Telemetry", Skeleton::default()).to_string();
     assert!(disclosure.contains(r#"data-preserve-attr="open""#));
     assert!(disclosure.contains(r#"class="rounded-bui-md border"#));
-    assert!(disclosure.contains(r#"bui-pulse h-3.5 w-full"#));
+    assert!(disclosure.contains(r#"bui-skeleton h-3.5 w-full"#));
 
     let toast_sse = toast
         .patch(Some(Toast {

@@ -18,6 +18,8 @@ mod popover;
 mod table;
 #[path = "build/theme.rs"]
 mod theme;
+#[path = "src/toolbar/style.rs"]
+mod toolbar;
 
 fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo build directory"));
@@ -34,6 +36,7 @@ fn main() {
             modal::RULES.into(),
             popover::RULES.into(),
             table::RULES.into(),
+            toolbar::RULES.into(),
         ],
         ..AssetBuild::default()
     }

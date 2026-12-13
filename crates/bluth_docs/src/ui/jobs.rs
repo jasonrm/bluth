@@ -10,7 +10,8 @@ use bluth::datastar::{
 use bluth::{Element, Endpoint, Html, Route, RouteParams, Signal, SignalExpr, Signals, View};
 use bluth_ui::{
     BulkActions, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader, CardTitle,
-    DataTable, LoadingState, Pager, Pending, Selection, SortDirection, SortHeader, Td, Th,
+    DataTable, Pager, Pending, Selection, Skeleton, SkeletonShape, SortDirection, SortHeader, Td,
+    Th,
 };
 
 use crate::layout::AppLayout;
@@ -271,6 +272,15 @@ struct Workspace<C: Html> {
 #[el(fieldset, aria-label = "Job results", class = "m-0 min-w-0 p-0 [border:0]", attr("disabled", Jobs::REVIEWING))]
 struct JobResults<C: Html>(C);
 
+#[derive(Element)]
+#[el(div, class = "flex flex-col gap-3")]
+struct LoadingJobs {
+    #[el(span, role = "status", class = "text-bui-xs text-bui-muted")]
+    status: &'static str,
+    #[el]
+    rows: [Skeleton; Results::SIZE],
+}
+
 async fn page(view: View<AppLayout>) -> impl IntoResponse {
     let actions = BulkActions::new(
         Jobs::SELECTED,
@@ -297,7 +307,13 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
                 number: 1,
             }
             .request(),
-            LoadingState::new("Loading jobs…"),
+            LoadingJobs {
+                status: "Loading jobs…",
+                rows: [Skeleton {
+                    shape: SkeletonShape::Block,
+                    ..Skeleton::default()
+                }; Results::SIZE],
+            },
         )
     };
     view.page(
