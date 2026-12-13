@@ -54,8 +54,8 @@ pub struct SiteNav {
     #[default(NavLink::new(ReferenceUrl, "Reference"))]
     pub reference: NavLink<ReferenceUrl>,
     #[el]
-    #[default(NavLink::new(crate::ui::UiUrl, "UI"))]
-    pub ui: NavLink<crate::ui::UiUrl>,
+    #[default(NavLink::new(crate::ui::GalleryUrl, "UI"))]
+    pub ui: NavLink<crate::ui::GalleryUrl>,
 }
 
 #[derive(Element)]
@@ -76,7 +76,11 @@ pub struct AppHead {
     pub datastar_url: &'static str,
     #[el(meta, charset = "utf-8")]
     pub charset: (),
-    #[el(meta, name = "viewport", content = "width=device-width,initial-scale=1")]
+    #[el(
+        meta,
+        name = "viewport",
+        content = "width=device-width,initial-scale=1"
+    )]
     pub viewport: (),
     #[el(title)]
     pub title: String,

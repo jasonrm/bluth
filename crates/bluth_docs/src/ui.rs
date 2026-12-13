@@ -1,6 +1,9 @@
 //! An application composition: the domain owns the routes and the validation rule.
+mod gallery;
 mod jobs;
 mod subscriptions;
+
+pub use gallery::GalleryUrl;
 
 use axum::{Router, response::IntoResponse};
 use bluth::datastar::PatchSignals;
@@ -165,6 +168,7 @@ async fn close() -> impl IntoResponse {
 
 pub fn router() -> Router {
     Router::new()
+        .merge(gallery::router())
         .merge(subscriptions::router())
         .merge(jobs::router())
         .merge(Endpoint::<UiUrl>::router(page))

@@ -254,6 +254,14 @@ let actions = BulkActions::new(Jobs::SELECTED, Button::action(ArchiveUrl, "Archi
   together. Keep independent progress updates in `PatchSignals` so they never
   replace the focused control or reset the selection.
 
+## Interactive component gallery
+
+Run `BLUTH_DOCS_ADDR=127.0.0.1:9123 cargo run -p bluth_docs` and open the [Bluth UI gallery](http://127.0.0.1:9123/ui/gallery).
+Compare dark and light themes, change control sizing, and try the examples without
+leaving the page. Each **View Rust source** disclosure embeds the actual
+[preview module](crates/bluth_docs/src/ui/gallery) compiled into the docs app.
+The Applications section links to settings, subscription management and live jobs.
+
 ## Styling bluth_ui
 
 Load `bluth_ui::STYLESHEET` once. It contains the theme and component styles, generated
