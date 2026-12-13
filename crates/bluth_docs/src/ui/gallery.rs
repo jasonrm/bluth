@@ -1,5 +1,6 @@
 //! Each source pane embeds the Rust module that renders its preview.
 mod actions;
+mod address;
 mod applications;
 mod collections;
 mod feedback;
@@ -200,6 +201,13 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
             description: "Change a field and watch the summary update. The slider and number input share one value.",
             preview: &forms::preview(),
             _source: include_str!("gallery/forms.rs"),
+        },
+        Example {
+            id: "address",
+            title: "Mailing address",
+            description: "Resize the window to see how the fields wrap. Entries stay in your browser.",
+            preview: &address::preview(),
+            _source: include_str!("gallery/address.rs"),
         },
         Example {
             id: "surfaces",

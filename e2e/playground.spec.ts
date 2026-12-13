@@ -44,9 +44,9 @@ test("fragment navigation and reload do not frame the whole example", async ({ p
 });
 
 test("expanding an earlier example updates the rail and file without a scroll event", async ({ page }) => {
-  await page.goto("/ui/gallery#surfaces");
+  await page.goto("/ui/gallery#address");
   const current = page.locator("nav a[aria-current=location]");
-  await expect(current).toHaveText("Surfaces");
+  await expect(current).toHaveText("Mailing address");
   const position = await page.evaluate(() => {
     document.documentElement.style.overflowAnchor = "none";
     document.querySelector<HTMLDetailsElement>("#forms details")!.open = true;

@@ -4,7 +4,7 @@ test("gallery navigation and highlighted Rust sources work on a phone", async ({
   await page.setViewportSize({ width: 320, height: 660 });
   await page.goto("/ui/gallery");
   const links = page.getByRole("navigation", { name: "Gallery sections" }).getByRole("link");
-  await expect(links).toHaveCount(10);
+  await expect(links).toHaveCount(11);
   const pane = page.getByRole("complementary", { name: "Rust source" });
   await expect(pane).toBeHidden();
   const toggle = page.getByRole("switch", { name: "Rust" });
@@ -22,6 +22,37 @@ test("gallery navigation and highlighted Rust sources work on a phone", async ({
   await toggle.click();
   await page.getByRole("link", { name: "Live jobs and pagination" }).click();
   await expect(page).toHaveURL(/\/ui\/jobs$/);
+});
+
+test("mailing fields wrap in reading order and stay local to the gallery", async ({ page }) => {
+  await page.goto("/ui/gallery#address");
+  const address = page.locator("#address");
+  const fields = address.locator("input, select");
+  const rows = () => fields.evaluateAll(controls => {
+    const tops = controls.map(control => control.getBoundingClientRect().top);
+    const lines = [...new Set(tops)];
+    return tops.map(top => lines.indexOf(top));
+  });
+  await expect(page.locator(".gallery-file h2:visible")).toHaveText("address.rs");
+  expect(await rows()).toEqual([0, 0, 1, 1, 2, 2, 2, 3]);
+  await address.getByText("First name", { exact: true }).click();
+  for (const label of ["First name", "Last name", "Street address", "Apt or suite (optional)",
+    "City", "State or province", "Postal code"]) {
+    await expect(address.getByRole("textbox", { name: label, exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+  }
+  const country = address.getByRole("combobox", { name: "Country" });
+  await expect(country).toBeFocused();
+  await country.selectOption("Canada");
+  await address.getByLabel("Street address").fill("120 Example Avenue");
+  await address.getByLabel("Postal code").fill("H2X 1Y4");
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await rows()).toEqual([0, 1, 2, 3, 4, 5, 5, 6]);
+  await expect(country).toHaveValue("Canada");
+  await expect(address.getByLabel("Postal code")).toHaveValue("H2X 1Y4");
+  const request = page.waitForRequest("**/ui/gallery/open");
+  await page.getByRole("button", { name: "Open sheet" }).click();
+  expect((await request).postData()).not.toMatch(/120 Example Avenue|H2X 1Y4|Canada/);
 });
 
 test("theme and sizing controls preserve the state of independent examples", async ({ page }) => {
