@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("scrolling examples selects a file and follows its relative progress without fighting the reader", async ({ page }) => {
+test("scrolling examples selects a file without moving its scroll position", async ({ page }) => {
   await page.goto("/ui/gallery");
   const current = page.locator("nav a[aria-current=location]");
   const code = page.locator(".gallery-file:not([hidden]) pre");
@@ -10,7 +10,8 @@ test("scrolling examples selects a file and follows its relative progress withou
   await expect(code).toContainText("struct Report");
   await expect.poll(() => code.evaluate(pre => pre.scrollTop)).toBe(0);
   await page.evaluate(() => scrollBy(0, 100));
-  await expect.poll(() => code.evaluate(pre => pre.scrollTop)).toBeGreaterThan(100);
+  await page.waitForFunction(() => document.querySelector("#forms")!.getBoundingClientRect().top < 0);
+  await expect(code).toHaveJSProperty("scrollTop", 0);
   const y = await page.evaluate(() => scrollY);
   await code.evaluate(pre => pre.scrollTop = 60);
   expect(await page.evaluate(() => scrollY)).toBe(y);
@@ -21,10 +22,25 @@ test("scrolling examples selects a file and follows its relative progress withou
   await expect(current).toHaveText("Overlays");
   await expect(code).toContainText("struct Details");
   await expect(code).toHaveJSProperty("scrollTop", 0);
+  await page.locator("#forms").evaluate(section => section.scrollIntoView());
+  await expect(current).toHaveText("Forms");
+  await expect(code).toHaveJSProperty("scrollTop", 60);
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect(current).toHaveText("Applications");
   await expect(page.locator(".gallery-file h2:visible")).toHaveText("applications.rs");
   await expect(page).toHaveURL(/\/ui\/gallery$/);
+});
+
+test("fragment navigation and reload do not frame the whole example", async ({ page }) => {
+  await page.goto("/ui/gallery#overlays");
+  await expect(page.locator("#overlays")).toBeFocused();
+  await expect(page.locator("#overlays")).toHaveCSS("outline-style", "none");
+  await page.reload();
+  await expect(page.locator("nav a[aria-current=location]")).toHaveText("Overlays");
+  await page.locator("#overlays").focus();
+  await expect(page.locator("#overlays")).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Options", exact: true })).toBeFocused();
 });
 
 test("expanding an earlier example updates the rail and file without a scroll event", async ({ page }) => {

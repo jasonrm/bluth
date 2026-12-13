@@ -28,6 +28,7 @@ main:has(> #gallery) { max-width: 108rem; padding-block: 2rem; }
   scroll-margin-top: 1.5rem;
   padding-block-end: 3rem;
 }
+.gallery-example:focus { outline: none; }
 .gallery-example:last-child { min-height: calc(100dvh - 3rem); }
 .gallery-code {
   max-height: calc(100dvh - var(--source-top, 1.5rem) - 1rem);
@@ -90,6 +91,7 @@ main:has(> #gallery) { max-width: 108rem; padding-block: 2rem; }
   }
   .gallery-source-open .gallery-example:last-child { padding-bottom: 45dvh; }
 }
+#playground .bui-toolbar { align-self: flex-start; max-width: 100%; }
 .gallery-tool, .gallery-approve {
   color: var(--bui-fg);
   background: transparent;

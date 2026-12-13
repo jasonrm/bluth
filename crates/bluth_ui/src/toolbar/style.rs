@@ -5,13 +5,25 @@ pub const RULES: &str = r#"
   flex-wrap: wrap;
   flex-wrap: balance;
   gap: .75rem 1.25rem;
-  column-rule: 1px solid var(--bui-border-strong);
+  column-rule: 1px solid var(--bui-control-border);
   column-rule-inset: .25rem;
   row-rule: 1px dashed var(--bui-border);
   padding: .5rem;
   border: 1px solid var(--bui-border);
   border-radius: var(--bui-radius-md);
   background: var(--bui-surface);
+}
+/* Leading rules fall outside the padding at the start of each flex line. */
+@supports not (row-rule: 1px solid) {
+  .bui-toolbar { overflow-x: clip; }
+  .bui-toolbar > * + * { position: relative; }
+  .bui-toolbar > * + *::before {
+    content: "";
+    position: absolute;
+    inset-block: .25rem;
+    inset-inline-start: -.625rem;
+    border-inline-start: 1px solid var(--bui-control-border);
+  }
 }
 .bui-hint { position: relative; display: inline-flex; }
 .bui-hint > [role=tooltip] {

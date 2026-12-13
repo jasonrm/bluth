@@ -29,7 +29,6 @@ struct GallerySignals {
     roomy: bool,
     source: bool,
     chapter: String,
-    progress: u32,
 }
 
 #[derive(Element)]
@@ -68,13 +67,9 @@ el.track = () => {
     if (!el.isConnected) return
     const line = Math.min(116, Math.max(88, innerHeight * .18))
     const current = sections.findLast(section => section.getBoundingClientRect().top <= line) ?? sections[0]
-    const rect = current.getBoundingClientRect()
-    const start = parseFloat(getComputedStyle(current).scrollMarginTop)
-    const range = Math.max(1, rect.height + start - line)
     const top = pane.getBoundingClientRect().top
     if (pane.offsetHeight) pane.style.setProperty('--source-top', top + 'px')
     $chapter = current.id
-    $progress = Math.round(1000 * Math.min(1, Math.max(0, (start - rect.top - 1) / range)))
   })
 }
 const observer = new ResizeObserver(el.track)
@@ -110,24 +105,9 @@ for (const link of el.querySelectorAll('a')) {
 struct Sources(Vec<Listing>);
 
 impl Sources {
-    // Manual reading wins until the next section. Never drive page scroll from code.
     const FOLLOW: &'static str = r#"
 const chapter = $chapter
-const progress = $progress
-const opened = $source
-const changed = el.dataset.current !== chapter
-if (changed) {
-  el.dataset.current = chapter
-  for (const file of el.children) file.hidden = file.id !== 'rust-' + chapter
-  el.manual = false
-}
-const pre = el.querySelector('div:not([hidden]) > pre')
-if (pre && (opened || el.clientHeight)) {
-  if (changed) pre.scrollLeft = 0
-  if (!changed && Math.abs(pre.scrollTop - el.lastTop) > 1) el.manual = true
-  if (!el.manual) pre.scrollTop = (pre.scrollHeight - pre.clientHeight) * progress / 1000
-  el.lastTop = pre.scrollTop
-}"#;
+for (const file of el.children) file.hidden = file.id !== 'rust-' + chapter"#;
 }
 
 #[derive(Element)]
@@ -146,7 +126,7 @@ struct Listing {
 struct Sections<'a>(&'a [Example<'a>]);
 
 #[derive(Element)]
-#[el(section, tabindex = "-1", class = "gallery-example bui-focus")]
+#[el(section, tabindex = "-1", class = "gallery-example")]
 struct Example<'a> {
     #[attr(id)]
     id: &'static str,

@@ -56,7 +56,20 @@ pub const RULES: &str = r#"
 }
 .bui-check-card > input:checked + span {
   border-color: var(--bui-primary);
-  background: var(--bui-selected);
+  background-color: var(--bui-selected);
+}
+/* Keep the notch and its border in engines without rounded polygons. */
+@supports not (border-shape: polygon(round 1px, 0 0, 100% 0, 0 100%)) {
+  .bui-check-card > input + span {
+    --notch: var(--cut);
+    --edge: var(--bui-control-border);
+    background-image: radial-gradient(circle at var(--r) var(--r),
+      var(--edge) var(--notch), transparent calc(var(--notch) + 1px));
+    background-origin: border-box;
+    mask-image: radial-gradient(circle at var(--r) var(--r),
+      transparent calc(var(--notch) - 1px), black var(--notch));
+  }
+  .bui-check-card > input:checked + span { --edge: var(--bui-primary); }
 }
 .bui-check-card:has(:disabled) { cursor: not-allowed; opacity: .55; }
 .bui-check-card:has(:focus-visible) { outline: 2px solid var(--bui-ring); outline-offset: 4px; border-radius: var(--r); }

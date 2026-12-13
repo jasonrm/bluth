@@ -259,9 +259,8 @@ let actions = BulkActions::new(Jobs::SELECTED, Button::action(ArchiveUrl, "Archi
 Run `BLUTH_DOCS_ADDR=127.0.0.1:9123 cargo run -p bluth_docs` and open the [Bluth UI gallery](http://127.0.0.1:9123/ui/gallery).
 Compare dark and light themes, change control sizing, and try the examples without
 leaving the page. Scrolling the examples highlights the current section and
-moves through the corresponding [Rust module](crates/bluth_docs/src/ui/gallery)
-by relative progress. Scroll the code yourself to take over until the next
-section. On a phone, use **Rust** in the sticky section rail to open a split view.
+shows the corresponding [Rust module](crates/bluth_docs/src/ui/gallery).
+Each file scrolls independently and keeps its place when you return. On a phone, use **Rust** in the sticky section rail to open a split view.
 
 In the [Playground](http://127.0.0.1:9123/ui/gallery#playground), hover a
 formatting button for half a second, then move across the toolbar. Hints appear
@@ -287,13 +286,13 @@ are checked directly rather than inferred from screenshots.
 ### Interaction details
 
 - `Toolbar::new(label, groups)` uses native buttons and one tab stop. Direct
-  children are groups; CSS gap rules draw dividers where supported, and ordinary
-  flex wrapping works without them. Wrap a named control in
+  children are groups; CSS gap rules draw dividers, with vertical separators
+  between groups on browsers without gap rules. Wrap a named control in
   `Tooltip::new(control, "Hint")` for a short pointer or keyboard hint.
 - `CheckboxCard::new(key, content)` uses a native checkbox and a full-card label.
   Use non-interactive phrasing content. The corner cut scales with
   `--bui-check-size` and `--bui-check-gap`; browsers without rounded polygons
-  retain the rectangular card.
+  use a circular mask for the cutout.
 - Use the `bui-pill` class on a button with a direct SVG and a span for its
   label. The icon sits concentrically at either end, with optical padding at the
   text edge.
