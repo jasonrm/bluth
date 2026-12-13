@@ -33,4 +33,5 @@ pub const RULES: &str = r#"
   }
 }
 .bui-slider-number { width: 5rem; }
+.bui-suggestion[aria-selected="true"] { background: var(--bui-selected); outline: 1px solid var(--bui-ring); outline-offset: -1px; }
 "#;

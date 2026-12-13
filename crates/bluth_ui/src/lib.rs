@@ -40,6 +40,7 @@ impl<A: IntoAction> IntoAction for BorrowedAction<'_, A> {
 }
 
 pub mod alert;
+pub mod autocomplete;
 pub mod badge;
 pub mod button;
 pub mod card;
@@ -59,6 +60,7 @@ pub mod toolbar;
 pub const STYLESHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/assets/styles.css"));
 
 pub use alert::{Alert, AlertVariant, NoticeSlot};
+pub use autocomplete::{Autocomplete, Lookup, Suggestion, Suggestions};
 pub use badge::{Badge, BadgeVariant};
 pub use button::{
     AriaBool, Button, ButtonLink, ButtonSize, ButtonVariant, Pending, Pressed, SubmitButton,

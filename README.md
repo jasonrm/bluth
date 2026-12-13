@@ -205,6 +205,25 @@ patch (empty means valid). The server still checks the submitted values.
 - Compose tables with `DataTable::new((Th("ID"), Th("Status")), rows)`.
   Each row is an ordinary component, for example `Row((Td::new("42"), Td::new("Ready")))`.
 
+### Autocomplete
+
+The [gallery example](crates/bluth_docs/src/ui/gallery/autocomplete.rs) pairs
+a local list with a server-backed airport search. Give each field a unique key.
+Use plain text suggestions when the display text is also the value to insert.
+
+```rust
+let options = ["Economy", "Business"].map(Suggestion);
+let cabin = Autocomplete::new("Cabin class", SignalKey::new("_cabin"), options);
+```
+
+For server matches, use `Autocomplete::from((label, key, results, Lookup(request)))`
+with an initial `Suggestions { key, query: String::new(), items: () }` and a typed
+`ActionRequest`. Limit the request to the query signal. Return
+`PatchElements::new(Suggestions { key, query, items })` with the original query
+and your filtered suggestions. The input stays mounted. Clearing the input,
+pressing Escape or leaving the field dismisses pending results. The field
+accepts free text; validate it on the server if a selection is required.
+
 ### Server search, confirmations and commands
 
 The [subscriptions example](crates/bluth_docs/src/ui/subscriptions.rs) runs at

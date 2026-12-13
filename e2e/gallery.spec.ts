@@ -4,7 +4,7 @@ test("gallery navigation and highlighted Rust sources work on a phone", async ({
   await page.setViewportSize({ width: 320, height: 660 });
   await page.goto("/ui/gallery");
   const links = page.getByRole("navigation", { name: "Gallery sections" }).getByRole("link");
-  await expect(links).toHaveCount(11);
+  await expect(links).toHaveCount(12);
   const pane = page.getByRole("complementary", { name: "Rust source" });
   await expect(pane).toBeHidden();
   const toggle = page.getByRole("switch", { name: "Rust" });

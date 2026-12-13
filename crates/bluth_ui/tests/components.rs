@@ -25,6 +25,20 @@ struct FormSignals {
 }
 
 #[test]
+fn server_suggestions_escape_both_the_query_and_the_matching_labels() {
+    let group = Suggestions {
+        key: FormSignals::QUERY,
+        query: "A & \"B\"".into(),
+        items: [Suggestion("<Boston>")],
+    };
+    let patch = bluth::datastar::PatchElements::new(group).to_string();
+    assert!(patch.contains(r#"id="query-results""#));
+    assert!(patch.contains(r#"data-query="A &amp; &quot;B&quot;""#));
+    assert!(patch.contains("&lt;Boston&gt;"));
+    assert!(!patch.contains("<input"));
+}
+
+#[test]
 fn toolbar_hints_and_pressed_state_compose_with_native_buttons() {
     let tool = Tooltip::new(Button::new("Export"), "Export <file>");
     let toolbar = Toolbar::new("File actions", tool).to_string();

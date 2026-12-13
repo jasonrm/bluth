@@ -2,6 +2,7 @@
 mod actions;
 mod address;
 mod applications;
+mod autocomplete;
 mod collections;
 mod feedback;
 mod forms;
@@ -210,6 +211,13 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
             _source: include_str!("gallery/address.rs"),
         },
         Example {
+            id: "autocomplete",
+            title: "Autocomplete",
+            description: "Cabin classes filter locally. Airport suggestions come from the server. Use the arrow keys to browse and Enter to choose.",
+            preview: &autocomplete::preview(),
+            _source: include_str!("gallery/autocomplete.rs"),
+        },
+        Example {
             id: "surfaces",
             title: "Surfaces",
             description: "Compose a card from a header, content and a native disclosure.",
@@ -289,6 +297,7 @@ async fn page(view: View<AppLayout>) -> impl IntoResponse {
 pub(super) fn router() -> Router {
     Endpoint::<GalleryUrl>::router(page)
         .merge(Endpoint::<PunchedUrl>::router(punched))
+        .merge(autocomplete::router())
         .merge(overlays::router())
         .merge(feedback::router())
 }
