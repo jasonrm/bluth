@@ -29,10 +29,7 @@ pub struct Alert<C: Html = String> {
     #[attr(class)]
     #[default("")]
     pub class: &'static str,
-    #[el(
-        div,
-        class = "text-bui-xs font-semibold uppercase tracking-[0.05em] [opacity:0.85]"
-    )]
+    #[el(div, class = "text-bui-xs font-semibold uppercase tracking-[0.05em]")]
     #[default(None)]
     pub title: Option<&'static str>,
     #[el(div, class = "[line-height:1.5]")]

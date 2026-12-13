@@ -51,6 +51,18 @@ pub(super) fn preview() -> impl Html {
         Line((
             Badge::new("Queued"),
             Badge {
+                variant: BadgeVariant::Secondary,
+                ..Badge::new("Draft")
+            },
+            Badge {
+                variant: BadgeVariant::Outline,
+                ..Badge::new("Archived")
+            },
+            Badge {
+                variant: BadgeVariant::Info,
+                ..Badge::new("Running")
+            },
+            Badge {
                 variant: BadgeVariant::Warning,
                 ..Badge::new("Delayed")
             },
@@ -63,10 +75,33 @@ pub(super) fn preview() -> impl Html {
                 ..Badge::new("Failed")
             },
         )),
-        Alert {
-            variant: AlertVariant::Info,
-            ..Alert::new("Exports are available for 30 days.")
-        },
+        Collapsible::new(
+            "Compare alert variants",
+            [
+                (AlertVariant::Default, "Default", "No export scheduled."),
+                (
+                    AlertVariant::Info,
+                    "Info",
+                    "Exports are available for 30 days.",
+                ),
+                (AlertVariant::Success, "Success", "Your export is ready."),
+                (
+                    AlertVariant::Warning,
+                    "Warning",
+                    "This export expires tomorrow.",
+                ),
+                (
+                    AlertVariant::Destructive,
+                    "Destructive",
+                    "Export failed. Try again.",
+                ),
+            ]
+            .map(|(variant, title, message)| Alert {
+                variant,
+                title: Some(title),
+                ..Alert::new(message)
+            }),
+        ),
         Download::new(Button {
             pending: Some(Pending(Export::EXPORTING)),
             ..Button::action(ExportUrl, "Simulate export")

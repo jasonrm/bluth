@@ -1,6 +1,9 @@
 use bluth::datastar::text;
-use bluth::{Element, Html, Signals};
-use bluth_ui::{Field, FieldHint, Select, SelectOption, SliderInput, TextInput};
+use bluth::{Element, Html, RawExpr, SignalKey, Signals};
+use bluth_ui::{
+    CheckboxField, Collapsible, ControlSize, ControlStyle, Field, FieldHint, InputKind,
+    NumberInput, Select, SelectOption, SliderInput, TextInput, Textarea, ValidatedField,
+};
 
 #[derive(Signals)]
 struct Report {
@@ -35,6 +38,85 @@ struct Summary {
     unit: &'static str,
 }
 
+#[derive(Element)]
+#[el(div, class = "grid grid-cols-1 sm:grid-cols-2 gap-4")]
+struct Grid<C: Html>(C);
+
+// Datastar keeps underscore-prefixed inputs local, even during other previews' requests.
+fn controls() -> impl Html {
+    let small = ControlStyle {
+        size: ControlSize::Sm,
+        ..ControlStyle::default()
+    };
+    let email = ValidatedField {
+        kind: InputKind::Email,
+        placeholder: Some("name@example.com"),
+        ..ValidatedField::new(
+            "Email",
+            SignalKey::new("_email"),
+            SignalKey::new("_error"),
+            RawExpr("$_error = el.validity.typeMismatch ? 'Enter a valid email address.' : ''"),
+        )
+    };
+    Grid((
+        Field::new(
+            "Small text",
+            TextInput {
+                style: small,
+                placeholder: Some("Project"),
+                ..TextInput::new(SignalKey::new("_project"))
+            },
+        ),
+        Field::new(
+            "Small number",
+            NumberInput {
+                style: small,
+                min: Some(0),
+                ..NumberInput::new(SignalKey::<i64>::new("_limit"))
+            },
+        ),
+        email,
+        Field::new(
+            "Password (disabled)",
+            TextInput {
+                kind: InputKind::Password,
+                disabled: true,
+                placeholder: Some("Not editable"),
+                ..TextInput::new(SignalKey::new("_password"))
+            },
+        ),
+        [
+            ("Search", InputKind::Search, "_search"),
+            ("Phone", InputKind::Tel, "_phone"),
+            ("Website", InputKind::Url, "_website"),
+        ]
+        .map(|(label, kind, key)| {
+            Field::new(
+                label,
+                TextInput {
+                    kind,
+                    ..TextInput::new(SignalKey::new(key))
+                },
+            )
+        }),
+        Field::new(
+            "Small select",
+            Select {
+                style: small,
+                ..Select::new(
+                    SignalKey::new("_interval"),
+                    (
+                        SelectOption::new("daily", "Daily"),
+                        SelectOption::new("weekly", "Weekly"),
+                    ),
+                )
+            },
+        ),
+        Field::new("Notes", Textarea::new(SignalKey::new("_notes"))),
+        CheckboxField::new(SignalKey::new("_headings"), "Include column headings"),
+    ))
+}
+
 pub(super) fn preview() -> impl Html {
     let report = Report {
         name: "Traffic".into(),
@@ -52,7 +134,7 @@ pub(super) fn preview() -> impl Html {
             SelectOption::new("JSON", "JSON"),
         ),
     );
-    Fields {
+    let fields = Fields {
         report,
         controls: (
             name,
@@ -60,5 +142,9 @@ pub(super) fn preview() -> impl Html {
             SliderInput::new("Days to include", Report::DAYS, 1, 30),
         ),
         summary: Summary::new("days"),
-    }
+    };
+    (
+        fields,
+        Collapsible::new("Compare input types and validation", controls()),
+    )
 }

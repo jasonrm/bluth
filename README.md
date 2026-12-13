@@ -260,7 +260,14 @@ Run `BLUTH_DOCS_ADDR=127.0.0.1:9123 cargo run -p bluth_docs` and open the [Bluth
 Compare dark and light themes, change control sizing, and try the examples without
 leaving the page. Each **View Rust source** disclosure embeds the actual
 [preview module](crates/bluth_docs/src/ui/gallery) compiled into the docs app.
-The Applications section links to settings, subscription management and live jobs.
+Expand the comparisons under Actions, Forms and Feedback to exercise button sizes,
+input validation and alert variants. The Applications section links to settings,
+subscription management and live jobs.
+
+The Playwright suite in `e2e/variants.spec.ts` attaches screenshots of these
+expanded sections at 320px and 1280px in both themes. Run it with the HTML
+reporter to review the images. Contrast, accessible names and keyboard behavior
+are checked directly rather than inferred from screenshots.
 
 ## Styling bluth_ui
 

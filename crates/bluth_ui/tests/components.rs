@@ -286,6 +286,8 @@ fn validation_owns_the_binding_error_relationship_and_timing() {
     for attr in [
         r#"type="email""#,
         r#"data-bind="query""#,
+        r#"id="error-label""#,
+        r#"aria-labelledby="error-label""#,
         r#"aria-describedby="error""#,
         r#"data-attr:aria-invalid="String(Boolean($error))""#,
         "data-on:input__debounce.300ms",

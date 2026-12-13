@@ -19,7 +19,7 @@ pub struct Collapsible<S: Html, C: Html, A: Attrs = ()> {
     pub attrs: A,
     #[el(
         summary,
-        class = "bui-chevron flex items-center justify-between gap-2 py-2.5 px-3.5 \
+        class = "bui-chevron bui-focus flex items-center justify-between gap-2 py-2.5 px-3.5 \
         text-bui-compact font-medium text-bui-fg cursor-pointer list-none select-none"
     )]
     pub trigger: S,

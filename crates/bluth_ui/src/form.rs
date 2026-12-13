@@ -145,7 +145,7 @@ pub struct TextInput<A: Attrs = ()> {
 #[derive(Element)]
 #[el(label, class = "flex flex-col gap-1.5")]
 pub struct ValidatedField<L: Html, R: IntoAction> {
-    #[el(span, class = "text-bui-xs font-medium text-bui-muted")]
+    #[el(span, id = format_args!("{}-label", error.name), class = "text-bui-xs font-medium text-bui-muted")]
     pub label: L,
     #[data]
     pub value: SignalKey<String>,
@@ -166,6 +166,7 @@ pub struct ValidatedField<L: Html, R: IntoAction> {
     #[default]
     pub style: ControlStyle,
     #[el(input, type = kind, class = style, placeholder = placeholder,
+        aria-labelledby = format_args!("{}-label", error.name),
         aria-describedby = error.name, bind(*value),
         attr("aria-invalid", Invalid(*error)),
         On { debounce: Some(*debounce), ..On::new(Event::Input, BorrowedAction(action)) }
